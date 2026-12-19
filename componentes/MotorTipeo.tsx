@@ -30,6 +30,7 @@ export default function MotorTipeo({ textoObjetivo, onIniciar, onReintentar }: I
     inputRef,
     contenedorRef,
     handleInput,
+    handleKeyDown,
     handleCompositionStart,
     handleCompositionEnd,
     handleTapConHint,
@@ -48,6 +49,7 @@ export default function MotorTipeo({ textoObjetivo, onIniciar, onReintentar }: I
       <input
         ref={inputRef}
         onInput={handleInput}
+        onKeyDown={handleKeyDown}
         onCompositionStart={handleCompositionStart}
         onCompositionEnd={handleCompositionEnd}
         className="input-captura-movil"
@@ -124,6 +126,7 @@ export default function MotorTipeo({ textoObjetivo, onIniciar, onReintentar }: I
             return (
               <span
                 key={indice}
+                data-estado={estado}
                 className={[
                   "transition-colors duration-100",
                   estado === "correcto" && "text-brillante",
@@ -177,12 +180,27 @@ export default function MotorTipeo({ textoObjetivo, onIniciar, onReintentar }: I
       {faseJuego === "terminado" && resultadosFinales && (
         <div className="mt-4 w-full rounded-sm border border-borde bg-bg-elevated px-4 sm:px-6 py-5 animar-aparicion sombra-card">
           <p className="text-xs text-muted tracking-widest uppercase mb-3">resultados</p>
-          <div className="flex items-center justify-center gap-4 sm:gap-8">
-            <div className="flex flex-col items-center gap-1">
+          {/* El atributo title muestra un tooltip nativo al pasar el mouse:
+              explica la diferencia entre WPM neto y bruto sin ocupar espacio. */}
+          <div className="flex items-center justify-center gap-3 sm:gap-8">
+            <div
+              className="flex flex-col items-center gap-1"
+              title="solo cuenta los caracteres correctos"
+            >
               <span className="text-xl sm:text-2xl font-semibold text-acento tabular-nums">
                 <ContadorAnimado valor={resultadosFinales.wpm} />
               </span>
               <span className="text-xs text-opaco">wpm</span>
+            </div>
+            <div className="w-px h-8 bg-borde" />
+            <div
+              className="flex flex-col items-center gap-1"
+              title="cuenta todos los caracteres escritos, también los errores"
+            >
+              <span className="text-xl sm:text-2xl font-semibold text-muted tabular-nums">
+                <ContadorAnimado valor={resultadosFinales.wpmBruto} />
+              </span>
+              <span className="text-xs text-opaco">bruto</span>
             </div>
             <div className="w-px h-8 bg-borde" />
             <div className="flex flex-col items-center gap-1">

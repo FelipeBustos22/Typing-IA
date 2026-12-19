@@ -121,7 +121,8 @@ componentes/
 lib/
   ollama.ts                   # Lógica de comunicación con Ollama y Groq
   rate-limit.ts               # Rate limiter en memoria (dos ventanas)
-  calculos.ts                 # Funciones puras: WPM y precisión
+  calculos.ts                 # Funciones puras: WPM (neto y bruto) y precisión
+  normalizar.ts               # Limpia el texto de la IA para que sea tecleable
 types/
   index.ts                    # Interfaces TypeScript compartidas
 ```
@@ -130,7 +131,7 @@ types/
 
 ## Tests
 
-El proyecto usa [Vitest](https://vitest.dev) con entorno `jsdom` para las pruebas unitarias de la lógica en `lib/` (cálculos de WPM/precisión, construcción de prompts y rate limiting).
+El proyecto usa [Vitest](https://vitest.dev) con entorno `jsdom` para las pruebas unitarias de la lógica en `lib/` (cálculos de WPM/precisión, normalización del texto, construcción de prompts y rate limiting) y del motor de tipeo (`componentes/MotorTipeo.test.tsx`).
 
 ```bash
 # Ejecutar todos los tests una vez

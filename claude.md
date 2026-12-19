@@ -62,7 +62,9 @@ typing-fb-ia/
 │   │                             # Solo se importa desde Route Handlers (server-side), nunca desde componentes cliente.
 │   ├── rate-limit.ts             # Rate limiter en memoria. Dos ventanas: 5 req/min y 30 req/día por IP.
 │   │                             # Solo activo en producción (NODE_ENV === "production").
-│   └── calculos.ts               # Funciones puras: calcularWpm y calcularPrecision.
+│   ├── normalizar.ts             # normalizarTexto: convierte la respuesta de la IA en texto tecleable
+│   │                             # (comillas, rayas, saltos de línea, introducciones). Se aplica en el servidor.
+│   └── calculos.ts               # Funciones puras: calcularWpm, calcularPrecision y calcularInicioPalabra.
 │
 ├── types/
 │   └── index.ts                  # Interfaces TypeScript compartidas en todo el proyecto.
@@ -194,6 +196,9 @@ El proyecto se construye en fases secuenciales. **No se debe anticipar lógica d
 - [x] Manejo de errores: Ollama/Groq no disponible.
 - [x] Opción de reintentar con nuevo texto de la misma temática.
 - [x] Pulido visual: textura de grano, sombras, responsivo.
+- [x] Corrección con Backspace y Ctrl/Option+Backspace (los errores corregidos siguen contando en la precisión).
+- [x] Normalización del texto generado (`lib/normalizar.ts`).
+- [x] WPM neto (solo caracteres correctos) y WPM bruto; precisión sobre pulsaciones totales.
 - [ ] Accesibilidad básica (ARIA, navegación por teclado).
 
 ---

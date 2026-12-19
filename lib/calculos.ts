@@ -20,6 +20,11 @@
 // Ejemplo:
 //   300 caracteres en 60 segundos → (300/5) / 1 = 60 WPM
 //   300 caracteres en 120 segundos → (300/5) / 2 = 30 WPM
+//
+// La misma función sirve para las dos variantes que muestra la app; solo
+// cambia QUÉ caracteres se le pasan:
+//   - WPM neto:  solo los caracteres correctos  (velocidad "útil")
+//   - WPM bruto: todos los escritos, con error o sin él (velocidad de dedos)
 
 export function calcularWpm(totalCaracteres: number, segundos: number): number {
   // Protección contra división por cero.
@@ -42,8 +47,10 @@ export function calcularWpm(totalCaracteres: number, segundos: number): number {
 //
 // Fórmula:  precisión = ((totalPulsaciones - errores) / totalPulsaciones) * 100
 //
-// totalPulsaciones es el número total de caracteres del texto (cada carácter
-// cuenta como una pulsación, porque siempre avanzamos el cursor incluso en error).
+// totalPulsaciones son TODOS los caracteres tecleados, incluidos los que el
+// usuario borró después con Backspace. Por eso puede ser mayor que el largo
+// del texto. Un error corregido sigue contando como error: la precisión mide
+// cuántas veces acertaste al primer intento, no cómo quedó el texto al final.
 //
 // Ejemplo:
 //   200 pulsaciones, 10 errores → ((200 - 10) / 200) * 100 = 95%
@@ -58,4 +65,32 @@ export function calcularPrecision(totalPulsaciones: number, errores: number): nu
   // Redondeamos a un decimal para dar un poco más de resolución que WPM.
   // Ejemplo: 97.3% en vez de 97%
   return Math.round(precision * 10) / 10
+}
+
+// ─── Calcular inicio de palabra (para Ctrl+Backspace) ────────────────────────
+//
+// Dado el texto y la posición del cursor, devuelve el índice donde empieza la
+// palabra que está justo antes del cursor. Imita el Ctrl+Backspace de
+// cualquier editor: primero se salta los espacios pegados al cursor y luego
+// retrocede hasta el espacio anterior (o hasta el inicio del texto).
+//
+// Ejemplos con "hola mundo" (| marca el cursor):
+//   "hola mun|do"  → 5  (borra "mun")
+//   "hola |mundo"  → 0  (se salta el espacio y borra "hola ")
+//   "|hola mundo"  → 0  (no hay nada que borrar)
+
+export function calcularInicioPalabra(texto: string, cursor: number): number {
+  let indice = cursor
+
+  // 1. Saltar los espacios que están justo antes del cursor
+  while (indice > 0 && texto[indice - 1] === " ") {
+    indice--
+  }
+
+  // 2. Retroceder hasta el espacio anterior o el inicio del texto
+  while (indice > 0 && texto[indice - 1] !== " ") {
+    indice--
+  }
+
+  return indice
 }

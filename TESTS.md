@@ -49,16 +49,21 @@ npx vitest run -t "calcula 100% cuando no hay errores"
 
 ## Qué se prueba hoy
 
-Los tests viven junto al código que cubren, con sufijo `.test.ts`:
+Los tests viven junto al código que cubren, con sufijo `.test.ts` (o `.test.tsx` si renderizan componentes):
 
 ```
 lib/
   calculos.ts         ← código
   calculos.test.ts    ← test
+  normalizar.ts
+  normalizar.test.ts
   prompts.ts
   prompts.test.ts
   rate-limit.ts
   rate-limit.test.ts
+componentes/
+  MotorTipeo.tsx
+  MotorTipeo.test.tsx
 ```
 
 ### `lib/calculos.test.ts`
@@ -67,6 +72,15 @@ Funciones puras de cálculo:
 
 - **`calcularWpm`** — palabras por minuto a partir de caracteres y tiempo. Cubre caso estándar, tiempos distintos, tiempo cero/negativo, caracteres en cero y redondeo al entero.
 - **`calcularPrecision`** — porcentaje de precisión. Cubre 100%, con errores, 0%, sin pulsaciones y redondeo a un decimal.
+- **`calcularInicioPalabra`** — destino del cursor con Ctrl+Backspace. Cubre palabra a medio escribir, salto del espacio anterior, final del texto, cursor al inicio y espacios múltiples.
+
+### `lib/normalizar.test.ts`
+
+- **`normalizarTexto`** — limpieza del texto generado por la IA. Cubre comillas tipográficas, rayas, `…`, tildes separadas (Unicode NFC), saltos de línea y espacios especiales, caracteres invisibles, restos de markdown, frases de introducción, comillas que envuelven el párrafo, y que los caracteres del español (`¿ ¡ ñ ü`) se conserven.
+
+### `componentes/MotorTipeo.test.tsx`
+
+Test de componente con `@testing-library/react`: renderiza el motor en jsdom y simula teclas con `fireEvent`. Cubre Backspace, Ctrl/Option+Backspace, Backspace durante una composición (tilde pendiente) y el panel de resultados (WPM neto, WPM bruto y precisión con errores corregidos). `ContadorAnimado` se reemplaza con `vi.mock` para leer los números finales sin esperar la animación.
 
 ### `lib/prompts.test.ts`
 

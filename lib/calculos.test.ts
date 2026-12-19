@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { calcularWpm, calcularPrecision } from "./calculos"
+import { calcularWpm, calcularPrecision, calcularInicioPalabra } from "./calculos"
 
 describe("calcularWpm", () => {
   it("calcula correctamente para un caso estándar", () => {
@@ -53,5 +53,33 @@ describe("calcularPrecision", () => {
     expect(calcularPrecision(100, 3)).toBe(97)
     // (150 - 7) / 150 * 100 = 95.333... → 95.3
     expect(calcularPrecision(150, 7)).toBe(95.3)
+  })
+})
+
+describe("calcularInicioPalabra", () => {
+  const texto = "hola mundo feliz"
+
+  it("retrocede hasta el inicio de la palabra a medio escribir", () => {
+    // "hola mun|do feliz" → inicio de "mundo"
+    expect(calcularInicioPalabra(texto, 8)).toBe(5)
+  })
+
+  it("se salta el espacio y borra la palabra anterior completa", () => {
+    // "hola |mundo feliz" → inicio de "hola"
+    expect(calcularInicioPalabra(texto, 5)).toBe(0)
+  })
+
+  it("borra una palabra completa al final del texto", () => {
+    // "hola mundo feliz|" → inicio de "feliz"
+    expect(calcularInicioPalabra(texto, texto.length)).toBe(11)
+  })
+
+  it("devuelve 0 si el cursor ya está al inicio", () => {
+    expect(calcularInicioPalabra(texto, 0)).toBe(0)
+  })
+
+  it("se salta varios espacios seguidos", () => {
+    // "uno   |dos" → inicio de "uno"
+    expect(calcularInicioPalabra("uno   dos", 6)).toBe(0)
   })
 })
