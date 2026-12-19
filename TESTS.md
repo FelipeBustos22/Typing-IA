@@ -64,6 +64,11 @@ lib/
 componentes/
   MotorTipeo.tsx
   MotorTipeo.test.tsx
+  SelectorTematica.tsx
+  SelectorTematica.test.tsx
+app/api/texto-generado/
+  route.ts
+  route.test.ts
 ```
 
 ### `lib/calculos.test.ts`
@@ -81,6 +86,16 @@ Funciones puras de cálculo:
 ### `componentes/MotorTipeo.test.tsx`
 
 Test de componente con `@testing-library/react`: renderiza el motor en jsdom y simula teclas con `fireEvent`. Cubre Backspace, Ctrl/Option+Backspace, Backspace durante una composición (tilde pendiente) y el panel de resultados (WPM neto, WPM bruto y precisión con errores corregidos). `ContadorAnimado` se reemplaza con `vi.mock` para leer los números finales sin esperar la animación.
+
+También cubre accesibilidad: el input describe el texto completo (`aria-describedby`), la versión letra por letra está oculta con `aria-hidden`, los resultados se anuncian en una región viva (`role="status"`) y Shift+Tab no reinicia la partida.
+
+### `componentes/SelectorTematica.test.tsx`
+
+Accesibilidad del selector, con `generarTextoAPI` reemplazado por `vi.mock`: grupo de botones con nombre, `aria-pressed` en la temática activa, anuncios de "generando..." y "listo", y errores con `role="alert"`.
+
+### `app/api/texto-generado/route.test.ts`
+
+Route Handler en entorno `node` (comentario `// @vitest-environment node` al inicio), con `generarTexto` reemplazado por `vi.mock`. Cubre temática válida (200), temática fuera de la lista sin llamar a la IA (400, prevención de prompt injection), body sin temática, body que no es JSON y fallo de la IA (503).
 
 ### `lib/prompts.test.ts`
 

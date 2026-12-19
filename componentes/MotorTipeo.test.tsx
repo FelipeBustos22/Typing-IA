@@ -12,8 +12,12 @@ vi.mock("@/componentes/ContadorAnimado", () => ({
 
 beforeEach(() => {
   // jsdom (el navegador simulado de los tests) no implementa matchMedia,
-  // que el hook usa para detectar pantallas táctiles.
-  window.matchMedia = vi.fn(() => ({ matches: false })) as unknown as typeof window.matchMedia
+  // que useEsTactil usa para detectar pantallas táctiles.
+  window.matchMedia = vi.fn(() => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })) as unknown as typeof window.matchMedia
 })
 
 afterEach(() => {
@@ -23,8 +27,8 @@ afterEach(() => {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function renderizarMotor(texto: string) {
-  const { container } = render(<MotorTipeo textoObjetivo={texto} />)
+function renderizarMotor(texto: string, onReintentar?: () => void) {
+  const { container } = render(<MotorTipeo textoObjetivo={texto} onReintentar={onReintentar} />)
   const input = screen.getByLabelText("Campo de escritura")
 
   return {
@@ -128,5 +132,45 @@ describe("MotorTipeo — resultados finales", () => {
     // Con la partida terminada, Backspace ya no modifica nada
     motor.borrar()
     expect(motor.estados()[9]).toBe("correcto")
+  })
+})
+
+describe("MotorTipeo — accesibilidad", () => {
+  it("el input describe el texto completo para lectores de pantalla", () => {
+    const motor = renderizarMotor("hola mundo")
+
+    const idDescripcion = motor.input.getAttribute("aria-describedby")
+    expect(idDescripcion).toBeTruthy()
+    expect(document.getElementById(idDescripcion!)?.textContent).toBe("hola mundo")
+  })
+
+  it("oculta la versión letra por letra a los lectores de pantalla", () => {
+    const motor = renderizarMotor("hola")
+    motor.escribir("h")
+
+    const primeraLetra = document.querySelector("[data-estado]")
+    expect(primeraLetra?.closest("[aria-hidden='true']")).toBeTruthy()
+  })
+
+  it("anuncia los resultados al terminar", () => {
+    const motor = renderizarMotor("hola")
+    const region = screen.getByRole("status")
+
+    expect(region.textContent).toBe("")
+    motor.escribir("hola")
+    expect(region.textContent).toContain("Texto terminado")
+    expect(region.textContent).toContain("palabras por minuto")
+  })
+
+  it("Tab reinicia al terminar, pero Shift+Tab queda libre para navegar", () => {
+    const onReintentar = vi.fn()
+    const motor = renderizarMotor("hola", onReintentar)
+    motor.escribir("hola")
+
+    fireEvent.keyDown(window, { key: "Tab", shiftKey: true })
+    expect(onReintentar).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(window, { key: "Tab" })
+    expect(onReintentar).toHaveBeenCalledTimes(1)
   })
 })

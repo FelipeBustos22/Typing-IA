@@ -57,6 +57,10 @@ typing-fb-ia/
 │   │                             # Los componentes del motor de tipado viven aquí como Client Components.
 │   │                             # Los componentes de layout estructural pueden ser Server Components.
 │
+├── hooks/                        # Hooks propios (lógica reutilizable con estado de React)
+│   ├── useMotorTipeo.ts          # Lógica del motor: estados, input, Backspace, métricas.
+│   └── useEsTactil.ts            # Detecta dispositivos táctiles con useSyncExternalStore.
+│
 ├── lib/
 │   ├── ollama.ts                 # Lógica de IA: detecta el proveedor (Ollama vs Groq) y ejecuta la petición.
 │   │                             # Solo se importa desde Route Handlers (server-side), nunca desde componentes cliente.
@@ -189,7 +193,7 @@ El proyecto se construye en fases secuenciales. **No se debe anticipar lógica d
 - [x] Cálculo de precisión.
 - [x] Detección de fin de texto con transición de estado `jugando → terminado`.
 
-### Fase 3 — Refinamiento (en curso)
+### Fase 3 — Refinamiento ✓ Completada
 
 - [x] Pantalla de resultados finales (WPM, precisión, tiempo).
 - [x] Animaciones de entrada a la página (staggered reveal, CSS puro).
@@ -199,7 +203,10 @@ El proyecto se construye en fases secuenciales. **No se debe anticipar lógica d
 - [x] Corrección con Backspace y Ctrl/Option+Backspace (los errores corregidos siguen contando en la precisión).
 - [x] Normalización del texto generado (`lib/normalizar.ts`).
 - [x] WPM neto (solo caracteres correctos) y WPM bruto; precisión sobre pulsaciones totales.
-- [ ] Accesibilidad básica (ARIA, navegación por teclado).
+- [x] Seguridad: la API solo acepta las temáticas de `lib/config.ts` (evita prompt injection).
+- [x] Accesibilidad básica: texto legible por lectores de pantalla, regiones vivas (carga, resultados),
+      `role="alert"` en errores, `aria-pressed` en temáticas, foco visible, Shift+Tab libre al terminar
+      y animaciones desactivadas con `prefers-reduced-motion`.
 
 ---
 

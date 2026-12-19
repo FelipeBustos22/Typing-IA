@@ -91,6 +91,16 @@ body::after {
   color: var(--color-acento);
 }
 
+/* ── Foco visible (navegación por teclado) ─────────────────────────────────
+   :focus-visible solo se activa cuando el foco llega por TECLADO (Tab),
+   no al hacer clic con el mouse. Así quien navega con teclado siempre ve
+   dónde está, sin contornos molestos al hacer clic. El ámbar del acento
+   mantiene la coherencia visual y contrasta bien con el fondo oscuro. */
+:focus-visible {
+  outline: 2px solid var(--color-acento);
+  outline-offset: 3px;
+}
+
 /* ── Animaciones ────────────────────────────────────────────────────────── */
 
 /* Cursor parpadeante: se usa en el logo del navbar y en el área de tipeo */
@@ -250,7 +260,9 @@ body::before {
   .animar-entrada-arriba,
   .animar-aparicion,
   .animar-pulso-suave,
-  .animar-aparicion-lenta {
+  .animar-aparicion-lenta,
+  .animar-pulso,
+  .cursor-parpadeo {
     animation: none;
     opacity: 1;
     transform: none;

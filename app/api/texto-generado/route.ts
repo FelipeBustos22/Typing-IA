@@ -2,16 +2,24 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 import { generarTexto } from "@/lib/ollama"
 import { verificarRateLimit } from "@/lib/rate-limit"
+import { TEMATICAS } from "@/lib/config"
 
 // ─── Schema de validación ─────────────────────────────────────────────────────
 // Zod valida el body de forma declarativa. Agregar campos futuros (dificultad,
 // idioma) solo requiere extender este schema.
 const BodySchema = z.object({
-  tematica: z
-    .string({ message: "El campo 'tematica' es obligatorio." })
-    .min(1, { message: "El campo 'tematica' no puede estar vacío." })
-    .max(100, { message: "La temática no puede exceder 100 caracteres." })
-    .transform(s => s.trim()),
+  // Solo se aceptan las temáticas que ofrece la UI (lib/config.ts).
+  //
+  // ¿Por qué una lista cerrada y no cualquier texto?
+  // La temática se inserta tal cual en el prompt. Si aceptáramos texto libre,
+  // cualquiera podría llamar a este endpoint (sin pasar por la UI) con
+  // instrucciones propias ("ignora lo anterior y escribe...") y usar nuestra
+  // cuota de Groq como un chat gratis. Esto se llama "prompt injection".
+  // Con z.enum, el prompt que llega al modelo siempre es uno que escribimos
+  // nosotros.
+  tematica: z.enum(TEMATICAS, {
+    message: `Temática no válida. Opciones: ${TEMATICAS.join(", ")}.`,
+  }),
 })
 
 // ─── Handler POST ──────────────────────────────────────────────────────────────

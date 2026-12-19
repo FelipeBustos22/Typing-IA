@@ -14,6 +14,7 @@ import { useState, useRef, useEffect, useCallback } from "react"
 import type { KeyboardEvent as ReactKeyboardEvent } from "react"
 import { calcularWpm, calcularPrecision, calcularInicioPalabra } from "@/lib/calculos"
 import { MOTOR, MOVIL } from "@/lib/config"
+import { useEsTactil } from "@/hooks/useEsTactil"
 
 // ─── Tipos ───────────────────────────────────────────────────────────────────
 
@@ -236,11 +237,11 @@ export function useMotorTipeo({ textoObjetivo, onIniciar, onReintentar }: IUseMo
   }, [procesarCaracter])
 
   // ── Métricas en vivo ──────────────────────────────────────────────────────
+  // Solo corre mientras se juega. No hace falta "limpiar" metricasEnVivo al
+  // terminar: MotorTipeo solo las muestra si faseJuego === "jugando", y cada
+  // texto nuevo monta un MotorTipeo nuevo (por la prop key) con estado limpio.
   useEffect(() => {
-    if (faseJuego !== "jugando") {
-      setMetricasEnVivo(null)
-      return
-    }
+    if (faseJuego !== "jugando") return
 
     const intervalo = setInterval(() => {
       if (!tiempoInicio.current) return
@@ -261,7 +262,9 @@ export function useMotorTipeo({ textoObjetivo, onIniciar, onReintentar }: IUseMo
   // ── Tab para reiniciar ────────────────────────────────────────────────────
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Tab" && faseJuego === "terminado" && onReintentarRef.current) {
+      // Shift+Tab queda libre para la navegación normal hacia atrás: así un
+      // usuario de teclado puede volver a los botones de temática al terminar.
+      if (e.key === "Tab" && !e.shiftKey && faseJuego === "terminado" && onReintentarRef.current) {
         e.preventDefault()
         onReintentarRef.current()
       }
@@ -272,13 +275,7 @@ export function useMotorTipeo({ textoObjetivo, onIniciar, onReintentar }: IUseMo
   }, [faseJuego])
 
   // ── Detección táctil ──────────────────────────────────────────────────────
-  const [esTactil, setEsTactil] = useState(false)
-
-  useEffect(() => {
-    const tactil = "ontouchstart" in window
-      || window.matchMedia("(pointer: coarse)").matches
-    setEsTactil(tactil)
-  }, [])
+  const esTactil = useEsTactil()
 
   // ── Foco automático (solo desktop) ────────────────────────────────────────
   useEffect(() => {

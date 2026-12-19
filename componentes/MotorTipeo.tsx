@@ -5,6 +5,7 @@
 // Toda la lógica (máquina de estados, input, métricas) vive en useMotorTipeo.
 // Este archivo solo se encarga del render (JSX).
 
+import { useId } from "react"
 import ContadorAnimado from "@/componentes/ContadorAnimado"
 import { useMotorTipeo } from "@/hooks/useMotorTipeo"
 
@@ -36,6 +37,13 @@ export default function MotorTipeo({ textoObjetivo, onIniciar, onReintentar }: I
     handleTapConHint,
   } = useMotorTipeo({ textoObjetivo, onIniciar, onReintentar })
 
+  // useId genera un id único y estable para conectar elementos con atributos
+  // ARIA (aquí, el input con su descripción). ¿Por qué no escribir un id fijo
+  // como "texto-objetivo"? Porque si hubiera dos motores en pantalla los ids
+  // chocarían, y useId además garantiza que el id sea el mismo en el HTML del
+  // servidor y en el navegador.
+  const idTexto = useId()
+
   return (
     <div
       ref={contenedorRef}
@@ -45,21 +53,52 @@ export default function MotorTipeo({ textoObjetivo, onIniciar, onReintentar }: I
       {/* Input que captura la entrada del teclado.
           En desktop es invisible (sr-only). En móvil se posiciona como un
           overlay transparente sobre el área de texto para que el navegador
-          lo reconozca como focusable y abra el teclado virtual. */}
+          lo reconozca como focusable y abra el teclado virtual.
+
+          La clase "peer" permite que elementos hermanos posteriores reaccionen
+          a su estado: el área de texto usa peer-focus para resaltar su borde
+          cuando este input invisible tiene el foco.
+
+          aria-describedby: al enfocar el input, el lector de pantalla lee la
+          etiqueta ("Campo de escritura") y luego el texto que hay que escribir. */}
       <input
         ref={inputRef}
         onInput={handleInput}
         onKeyDown={handleKeyDown}
         onCompositionStart={handleCompositionStart}
         onCompositionEnd={handleCompositionEnd}
-        className="input-captura-movil"
+        className="input-captura-movil peer"
         aria-label="Campo de escritura"
+        aria-describedby={idTexto}
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
         autoFocus={!esTactil}
         enterKeyHint="done"
       />
+
+      {/* ── Texto para lectores de pantalla ─────────────────────────────────
+          El texto visible está partido en cientos de <span> (uno por letra),
+          y un lector de pantalla lo leería letra por letra. Esta copia
+          invisible (sr-only) tiene el texto de corrido; el área visual se
+          oculta a los lectores con aria-hidden. */}
+      <p id={idTexto} className="sr-only">
+        {textoObjetivo}
+      </p>
+
+      {/* ── Anuncio de resultados ──────────────────────────────────────────
+          role="status" crea una "región viva": cuando su contenido cambia,
+          el lector de pantalla lo anuncia sin mover el foco. Debe existir en
+          la página ANTES de que cambie el contenido; por eso se renderiza
+          siempre (vacía hasta terminar) en vez de aparecer junto al panel. */}
+      <p className="sr-only" role="status" aria-live="polite">
+        {faseJuego === "terminado" && resultadosFinales
+          ? `Texto terminado. ${resultadosFinales.wpm} palabras por minuto, `
+            + `precisión ${resultadosFinales.precision}%, `
+            + `tiempo ${resultadosFinales.tiempo} segundos.`
+            + (onReintentar && !esTactil ? " Presiona Tab para un texto nuevo." : "")
+          : ""}
+      </p>
 
       {/* ── Hint táctil: solo visible en dispositivos táctiles ──────────── */}
       {esTactil && faseJuego === "esperando" && (
@@ -75,6 +114,7 @@ export default function MotorTipeo({ textoObjetivo, onIniciar, onReintentar }: I
           `}
         >
           <svg
+            aria-hidden="true"
             className="w-4 h-4 animar-pulso-suave"
             viewBox="0 0 24 24"
             fill="none"
@@ -92,11 +132,17 @@ export default function MotorTipeo({ textoObjetivo, onIniciar, onReintentar }: I
         </div>
       )}
 
-      {/* ── Área del texto ──────────────────────────────────────────────── */}
+      {/* ── Área del texto ──────────────────────────────────────────────────
+          aria-hidden: los lectores de pantalla ya reciben el texto completo
+          por el <p> sr-only de arriba; esta es solo la versión visual.
+          peer-focus: el borde se ilumina mientras el input tiene el foco,
+          así quien navega con teclado sabe que está "dentro" del texto. */}
       <div
+        aria-hidden="true"
         className="
           relative w-full rounded-sm
           border border-borde bg-bg-elevated
+          peer-focus:border-acento/40 transition-colors duration-200
           px-5 py-6 sm:px-8 sm:py-8 min-h-36
           sombra-card
         "
@@ -142,8 +188,10 @@ export default function MotorTipeo({ textoObjetivo, onIniciar, onReintentar }: I
         </p>
       </div>
 
-      {/* ── Leyenda inferior ──────────────────────────────────────────────── */}
-      <div className="mt-5 flex items-center justify-center gap-6 text-sm text-opaco tracking-wide">
+      {/* ── Leyenda inferior ────────────────────────────────────────────────
+          Explica los colores, que un lector de pantalla no transmite:
+          se oculta con aria-hidden para no leer información sin sentido. */}
+      <div aria-hidden="true" className="mt-5 flex items-center justify-center gap-6 text-sm text-opaco tracking-wide">
         <span className="flex items-center gap-2">
           <span className="inline-block w-2.5 h-2.5 rounded-full bg-brillante opacity-60" />
           correcto
@@ -160,7 +208,7 @@ export default function MotorTipeo({ textoObjetivo, onIniciar, onReintentar }: I
 
       {/* ── Indicadores de fase ────────────────────────────────────────────── */}
       {faseJuego === "esperando" && (
-        <p className="mt-3 text-sm text-muted animate-pulse text-center">
+        <p className="mt-3 text-sm text-muted motion-safe:animate-pulse text-center">
           empieza a escribir para iniciar el cronómetro
         </p>
       )}

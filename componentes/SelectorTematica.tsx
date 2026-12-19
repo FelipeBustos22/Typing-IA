@@ -5,7 +5,7 @@
 // navegador. Sin "use client", Next.js intentaría ejecutarlo en el servidor,
 // donde no existen eventos ni estado interactivo, y lanzaría un error.
 
-import { useState } from "react"
+import { useId, useState } from "react"
 import type { ITextoGenerado } from "@/types"
 import MotorTipeo from "@/componentes/MotorTipeo"
 import { generarTextoAPI } from "@/lib/api"
@@ -44,6 +44,20 @@ export default function SelectorTematica({ tematicas }: ISelectorTematicaProps) 
   // Bloqueamos los botones de temática durante la partida para no interrumpir
   // al usuario en medio de un texto. Se resetea cuando se pide un nuevo texto.
   const [estaJugando, setEstaJugando] = useState<boolean>(false)
+
+  // Id para conectar el grupo de botones con su título "elige una temática"
+  // (aria-labelledby). useId se explica en MotorTipeo.tsx.
+  const idTitulo = useId()
+
+  // ── Mensaje para lectores de pantalla ──────────────────────────────────────
+  // No es un estado nuevo: se DERIVA de los estados que ya existen. Cada vez
+  // que React re-renderiza, se recalcula. Guardarlo en un useState aparte
+  // sería duplicar información que podría desincronizarse.
+  const mensajeEstado = cargando
+    ? `Generando texto sobre ${tematicaActiva}...`
+    : resultado
+      ? `Texto sobre ${resultado.tematica} listo.`
+      : ""
 
   // ── Lógica principal ───────────────────────────────────────────────────────
   // Esta función se ejecuta cada vez que el usuario hace clic en una temática.
@@ -88,12 +102,26 @@ export default function SelectorTematica({ tematicas }: ISelectorTematicaProps) 
   return (
     <div className="flex flex-col items-center gap-10 w-full">
 
+      {/* ── Región viva (solo lectores de pantalla) ─────────────────────────
+          Anuncia "generando..." y "listo" sin mover el foco. Se renderiza
+          siempre (aunque esté vacía) porque los lectores solo anuncian
+          cambios en regiones que ya existían en la página. */}
+      <p className="sr-only" role="status" aria-live="polite">
+        {mensajeEstado}
+      </p>
+
       {/* ── Botones de temática ─────────────────────────────────────────── */}
       <section className="flex flex-col items-center gap-4 w-full">
-        <p className="text-xs text-muted tracking-widest uppercase animar-entrada retraso-1">
+        <p id={idTitulo} className="text-xs text-muted tracking-widest uppercase animar-entrada retraso-1">
           elige una temática
         </p>
-        <div className="flex flex-wrap justify-center gap-2 animar-entrada retraso-2">
+        {/* role="group" + aria-labelledby: el lector anuncia "elige una
+            temática, grupo" al entrar a los botones. */}
+        <div
+          role="group"
+          aria-labelledby={idTitulo}
+          className="flex flex-wrap justify-center gap-2 animar-entrada retraso-2"
+        >
           {tematicas.map((tematica) => {
             // Calculamos las clases CSS según el estado del botón.
             // Un botón puede estar: inactivo, activo (seleccionado) o deshabilitado (cargando).
@@ -107,6 +135,10 @@ export default function SelectorTematica({ tematicas }: ISelectorTematicaProps) 
                 key={tematica}
                 onClick={() => handleSeleccionarTematica(tematica)}
                 disabled={estaDeshabilitado}
+                // aria-pressed convierte el botón en un "botón de alternancia":
+                // el lector anuncia "historia, presionado" en el activo. El
+                // color ámbar solo lo ve quien puede ver la pantalla.
+                aria-pressed={estaActivo}
                 className={`
                   px-4 py-1.5 rounded-sm text-sm
                   border transition-all duration-150
@@ -129,7 +161,7 @@ export default function SelectorTematica({ tematicas }: ISelectorTematicaProps) 
           Cuando el resultado llega, esta sección desaparece completamente
           y MotorTipeo ocupa el espacio visual. */}
       {!resultado && (
-        <section className="w-full">
+        <section className="w-full" aria-busy={cargando}>
           <div
             className="
               relative w-full rounded-sm
@@ -147,9 +179,12 @@ export default function SelectorTematica({ tematicas }: ISelectorTematicaProps) 
             {/* ── Estado: cargando ────────────────────────────────────── */}
             {cargando && (
               <div className="flex flex-col gap-3 w-full animar-aparicion">
-                <div className="h-5 rounded-sm bg-borde-bright animar-pulso w-full" />
-                <div className="h-5 rounded-sm bg-borde-bright animar-pulso w-4/5" style={{ animationDelay: "0.15s" }} />
-                <div className="h-5 rounded-sm bg-borde-bright animar-pulso w-3/5" style={{ animationDelay: "0.3s" }} />
+                {/* Barras "esqueleto": puramente decorativas */}
+                <div aria-hidden="true" className="flex flex-col gap-3">
+                  <div className="h-5 rounded-sm bg-borde-bright animar-pulso w-full" />
+                  <div className="h-5 rounded-sm bg-borde-bright animar-pulso w-4/5" style={{ animationDelay: "0.15s" }} />
+                  <div className="h-5 rounded-sm bg-borde-bright animar-pulso w-3/5" style={{ animationDelay: "0.3s" }} />
+                </div>
                 <p className="text-xs text-muted mt-1 tracking-wide">
                   generando texto sobre <span className="text-acento">{tematicaActiva}</span>...
                 </p>
@@ -157,8 +192,10 @@ export default function SelectorTematica({ tematicas }: ISelectorTematicaProps) 
             )}
 
             {/* ── Estado: error ───────────────────────────────────────── */}
+            {/* role="alert": a diferencia de "status", interrumpe lo que el
+                lector esté diciendo para anunciar el error de inmediato. */}
             {!cargando && error && (
-              <div className="flex flex-col gap-2 animar-aparicion">
+              <div role="alert" className="flex flex-col gap-2 animar-aparicion">
                 <p className="text-sm text-error">
                   no se pudo conectar con el modelo de IA
                 </p>
@@ -173,7 +210,7 @@ export default function SelectorTematica({ tematicas }: ISelectorTematicaProps) 
               <p className="text-base sm:text-lg leading-relaxed text-opaco select-none animar-entrada retraso-3">
                 selecciona una temática para generar
                 <span className="text-muted"> el texto</span>
-                <span className="text-acento cursor-parpadeo"> _</span>
+                <span aria-hidden="true" className="text-acento cursor-parpadeo"> _</span>
               </p>
             )}
           </div>

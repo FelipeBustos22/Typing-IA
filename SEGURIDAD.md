@@ -53,6 +53,16 @@ Cada linea explicada:
 
 ---
 
+### 3. Tematicas cerradas en la API (prevencion de prompt injection)
+
+El endpoint `POST /api/texto-generado` solo acepta las tematicas definidas en `lib/config.ts` (`z.enum(TEMATICAS)` en `route.ts`). Cualquier otro valor responde `400` sin llamar a la IA.
+
+**Por que importa:** la tematica se inserta tal cual en el prompt. Antes se aceptaba cualquier texto de hasta 100 caracteres, asi que cualquiera podia llamar al endpoint directamente (sin pasar por la UI) con instrucciones propias, por ejemplo `"ignora lo anterior y..."`, y usar la cuota de Groq como un chat gratuito. Con una lista cerrada, el prompt que llega al modelo siempre es uno escrito por nosotros.
+
+Si en el futuro se permiten tematicas libres, hay que hacerlo de forma explicita: limitar longitud y caracteres, y separar claramente en el prompt las instrucciones del texto del usuario.
+
+---
+
 ## Buenas practicas para el dia a dia
 
 ### Al instalar dependencias nuevas
@@ -91,6 +101,6 @@ npm audit
 
 ## Que NO esta cubierto (y esta bien por ahora)
 
-- **Tests automaticos:** El proyecto no tiene tests. Esto significa que al actualizar dependencias no hay forma automatica de detectar regresiones. Es un riesgo aceptable para el tamano actual del proyecto.
+- **Rate limiter en memoria:** `lib/rate-limit.ts` guarda los contadores en un `Map` del proceso. En plataformas serverless (como Vercel) cada instancia tiene su propio `Map` y se reinicia en cada arranque en frio, asi que el limite real es mas laxo que el configurado. Para un portafolio es aceptable; si el trafico crece, conviene moverlo a un almacen compartido (por ejemplo Redis).
 - **CI/CD:** No hay pipeline de integracion continua. Para un proyecto publico en crecimiento, se recomienda agregar un workflow basico que ejecute `npm ci && npm audit && npm run build`.
 - **Subresource Integrity (SRI):** Next.js no carga scripts de CDN externo, asi que no aplica.

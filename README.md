@@ -131,7 +131,7 @@ types/
 
 ## Tests
 
-El proyecto usa [Vitest](https://vitest.dev) con entorno `jsdom` para las pruebas unitarias de la lógica en `lib/` (cálculos de WPM/precisión, normalización del texto, construcción de prompts y rate limiting) y del motor de tipeo (`componentes/MotorTipeo.test.tsx`).
+El proyecto usa [Vitest](https://vitest.dev) con entorno `jsdom` para las pruebas unitarias de la lógica en `lib/` (cálculos de WPM/precisión, normalización del texto, construcción de prompts y rate limiting), además de tests de componentes (motor de tipeo y selector de temáticas, incluida su accesibilidad) y del endpoint de la API.
 
 ```bash
 # Ejecutar todos los tests una vez
