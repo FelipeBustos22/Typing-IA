@@ -6,8 +6,9 @@
 // Este archivo solo se encarga del render (JSX).
 
 import { useId } from "react"
-import ContadorAnimado from "@/componentes/ContadorAnimado"
+import PanelResultados from "@/componentes/PanelResultados"
 import { useMotorTipeo } from "@/hooks/useMotorTipeo"
+import type { IPulsacion } from "@/lib/motor"
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 
@@ -15,11 +16,25 @@ interface IMotorTipeoProps {
   textoObjetivo: string
   onIniciar?: () => void
   onReintentar?: () => void
+  /** Al terminar, recibe el registro de pulsaciones. */
+  onTerminar?: (pulsaciones: IPulsacion[]) => void
+  /**
+   * Intento oficial del reto: el reloj lo lleva el servidor desde que aparece
+   * el texto, y el resultado que vale es el que él verifica. Por eso no se
+   * muestra el panel de resultados calculado en el navegador.
+   */
+  oficial?: boolean
 }
 
 // ─── Componente ───────────────────────────────────────────────────────────────
 
-export default function MotorTipeo({ textoObjetivo, onIniciar, onReintentar }: IMotorTipeoProps) {
+export default function MotorTipeo({
+  textoObjetivo,
+  onIniciar,
+  onReintentar,
+  onTerminar,
+  oficial = false,
+}: IMotorTipeoProps) {
   const {
     estadosCaracteres,
     faseJuego,
@@ -35,7 +50,7 @@ export default function MotorTipeo({ textoObjetivo, onIniciar, onReintentar }: I
     handleCompositionStart,
     handleCompositionEnd,
     handleTapConHint,
-  } = useMotorTipeo({ textoObjetivo, onIniciar, onReintentar })
+  } = useMotorTipeo({ textoObjetivo, onIniciar, onReintentar, onTerminar })
 
   // useId genera un id único y estable para conectar elementos con atributos
   // ARIA (aquí, el input con su descripción). ¿Por qué no escribir un id fijo
@@ -92,7 +107,7 @@ export default function MotorTipeo({ textoObjetivo, onIniciar, onReintentar }: I
           la página ANTES de que cambie el contenido; por eso se renderiza
           siempre (vacía hasta terminar) en vez de aparecer junto al panel. */}
       <p className="sr-only" role="status" aria-live="polite">
-        {faseJuego === "terminado" && resultadosFinales
+        {faseJuego === "terminado" && resultadosFinales && !oficial
           ? `Texto terminado. ${resultadosFinales.wpm} palabras por minuto, `
             + `precisión ${resultadosFinales.precision}%, `
             + `tiempo ${resultadosFinales.tiempo} segundos.`
@@ -209,7 +224,9 @@ export default function MotorTipeo({ textoObjetivo, onIniciar, onReintentar }: I
       {/* ── Indicadores de fase ────────────────────────────────────────────── */}
       {faseJuego === "esperando" && (
         <p className="mt-3 text-sm text-muted motion-safe:animate-pulse text-center">
-          empieza a escribir para iniciar el cronómetro
+          {oficial
+            ? "el reloj ya está corriendo: empieza a escribir"
+            : "empieza a escribir para iniciar el cronómetro"}
         </p>
       )}
 
@@ -225,47 +242,8 @@ export default function MotorTipeo({ textoObjetivo, onIniciar, onReintentar }: I
       )}
 
       {/* ── Resultados finales ─────────────────────────────────────────────── */}
-      {faseJuego === "terminado" && resultadosFinales && (
-        <div className="mt-4 w-full rounded-sm border border-borde bg-bg-elevated px-4 sm:px-6 py-5 animar-aparicion sombra-card">
-          <p className="text-xs text-muted tracking-widest uppercase mb-3">resultados</p>
-          {/* El atributo title muestra un tooltip nativo al pasar el mouse:
-              explica la diferencia entre WPM neto y bruto sin ocupar espacio. */}
-          <div className="flex items-center justify-center gap-3 sm:gap-8">
-            <div
-              className="flex flex-col items-center gap-1"
-              title="solo cuenta los caracteres correctos"
-            >
-              <span className="text-xl sm:text-2xl font-semibold text-acento tabular-nums">
-                <ContadorAnimado valor={resultadosFinales.wpm} />
-              </span>
-              <span className="text-xs text-opaco">wpm</span>
-            </div>
-            <div className="w-px h-8 bg-borde" />
-            <div
-              className="flex flex-col items-center gap-1"
-              title="cuenta todos los caracteres escritos, también los errores"
-            >
-              <span className="text-xl sm:text-2xl font-semibold text-muted tabular-nums">
-                <ContadorAnimado valor={resultadosFinales.wpmBruto} />
-              </span>
-              <span className="text-xs text-opaco">bruto</span>
-            </div>
-            <div className="w-px h-8 bg-borde" />
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-xl sm:text-2xl font-semibold text-brillante tabular-nums">
-                <ContadorAnimado valor={resultadosFinales.precision} decimales={1} />%
-              </span>
-              <span className="text-xs text-opaco">precisión</span>
-            </div>
-            <div className="w-px h-8 bg-borde" />
-            <div className="flex flex-col items-center gap-1">
-              <span className="text-xl sm:text-2xl font-semibold text-texto tabular-nums">
-                <ContadorAnimado valor={resultadosFinales.tiempo} decimales={1} />s
-              </span>
-              <span className="text-xs text-opaco">tiempo</span>
-            </div>
-          </div>
-
+      {faseJuego === "terminado" && resultadosFinales && !oficial && (
+        <PanelResultados titulo="resultados" resultados={resultadosFinales}>
           {onReintentar && (
             <div className="mt-5 flex flex-col items-center gap-2">
               <button
@@ -286,7 +264,7 @@ export default function MotorTipeo({ textoObjetivo, onIniciar, onReintentar }: I
               )}
             </div>
           )}
-        </div>
+        </PanelResultados>
       )}
     </div>
   )

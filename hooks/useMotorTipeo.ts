@@ -12,60 +12,46 @@
 
 import { useState, useRef, useEffect, useCallback } from "react"
 import type { KeyboardEvent as ReactKeyboardEvent } from "react"
-import { calcularWpm, calcularPrecision, calcularInicioPalabra } from "@/lib/calculos"
+import {
+  aplicarAccion,
+  calcularMetricas,
+  crearEstadoInicial,
+  estaTerminado,
+  teclaDesdeAccion,
+  type AccionMotor,
+  type EstadoCaracter,
+  type IMetricas,
+  type IPulsacion,
+  type IResultadosFinales,
+} from "@/lib/motor"
 import { MOTOR, MOVIL } from "@/lib/config"
 import { useEsTactil } from "@/hooks/useEsTactil"
 
 // ─── Tipos ───────────────────────────────────────────────────────────────────
+// Las reglas (qué pasa con cada tecla) viven en lib/motor.ts, sin React, para
+// que el servidor pueda reproducir una partida con exactamente el mismo código.
+// Este hook se encarga de lo que sí es de React: estado visual, eventos y foco.
 
-export type EstadoCaracter = "pendiente" | "correcto" | "error"
 export type FaseJuego = "esperando" | "jugando" | "terminado"
-
-export interface IMetricas {
-  wpm: number        // neto: solo cuenta los caracteres correctos
-  wpmBruto: number   // cuenta todos los caracteres escritos, con error o sin él
-  precision: number
-}
-
-export interface IResultadosFinales extends IMetricas {
-  tiempo: number
-}
-
-// ─── Cálculo de métricas ─────────────────────────────────────────────────────
-// Función normal (fuera del hook) porque no necesita nada de React: recibe
-// datos y devuelve números. La usan las métricas en vivo y los resultados
-// finales, así ambos usan exactamente las mismas fórmulas.
-
-function calcularMetricas(
-  estados: EstadoCaracter[],
-  pulsaciones: number,
-  errores: number,
-  segundos: number,
-): IMetricas {
-  const correctos = estados.filter(e => e === "correcto").length
-  const escritos = estados.filter(e => e !== "pendiente").length
-
-  return {
-    wpm: calcularWpm(correctos, segundos),
-    wpmBruto: calcularWpm(escritos, segundos),
-    precision: calcularPrecision(pulsaciones, errores),
-  }
-}
 
 interface IUseMotorTipeoArgs {
   textoObjetivo: string
   onIniciar?: () => void
   onReintentar?: () => void
+  /** Al terminar, recibe el registro de pulsaciones (lo usa el intento oficial). */
+  onTerminar?: (pulsaciones: IPulsacion[]) => void
 }
 
 // ─── Hook ────────────────────────────────────────────────────────────────────
 
-export function useMotorTipeo({ textoObjetivo, onIniciar, onReintentar }: IUseMotorTipeoArgs) {
+export function useMotorTipeo({ textoObjetivo, onIniciar, onReintentar, onTerminar }: IUseMotorTipeoArgs) {
+
+  // El estado inicial se crea UNA vez (la función dentro de useState solo se
+  // ejecuta en el primer render) y se comparte con el ref de más abajo.
+  const [estadoInicial] = useState(() => crearEstadoInicial(textoObjetivo))
 
   // ── Estado visual de cada carácter ────────────────────────────────────────
-  const [estadosCaracteres, setEstadosCaracteres] = useState<EstadoCaracter[]>(
-    () => Array(textoObjetivo.length).fill("pendiente")
-  )
+  const [estadosCaracteres, setEstadosCaracteres] = useState<EstadoCaracter[]>(estadoInicial.estados)
 
   // ── Máquina de estados del juego ──────────────────────────────────────────
   const [faseJuego, setFaseJuego] = useState<FaseJuego>("esperando")
@@ -76,7 +62,7 @@ export function useMotorTipeo({ textoObjetivo, onIniciar, onReintentar }: IUseMo
   // ── Métricas en vivo durante el tipeo ─────────────────────────────────────
   const [metricasEnVivo, setMetricasEnVivo] = useState<IMetricas | null>(null)
 
-  // ── Copia "al instante" de los estados de cada carácter ───────────────────
+  // ── Estado del motor "al instante" ────────────────────────────────────────
   // ¿Por qué un ref además del useState de arriba?
   // Cuando llamas a setEstadosCaracteres, React NO cambia la variable
   // estadosCaracteres en ese momento: el valor nuevo solo existe en el
@@ -84,21 +70,25 @@ export function useMotorTipeo({ textoObjetivo, onIniciar, onReintentar }: IUseMo
   // función para redibujar el componente). Dentro de un mismo evento de
   // teclado, la variable sigue teniendo el valor viejo.
   //
-  // Para calcular el WPM neto justo al terminar necesitamos el valor
-  // actualizado YA. Por eso guardamos el mismo array en un ref:
-  //   - estadosRef → fuente de verdad para la LÓGICA (siempre al día)
+  // Para aplicar varias teclas seguidas y calcular el resultado justo al
+  // terminar necesitamos el valor actualizado YA. Por eso:
+  //   - motorRef → estado completo del motor, fuente de verdad para la LÓGICA
   //   - estadosCaracteres (useState) → para el DIBUJO (provoca re-render)
-  // Ambos se actualizan juntos en guardarEstados().
-  const estadosRef = useRef<EstadoCaracter[]>(estadosCaracteres)
+  const motorRef = useRef(estadoInicial)
+
+  // ── Registro de pulsaciones ───────────────────────────────────────────────
+  // Cada acción que cambia algo se anota con su momento, en milisegundos
+  // desde que apareció el texto. performance.now() es un reloj del navegador
+  // más preciso que Date.now() y que no salta si cambia la hora del sistema.
+  const registroRef = useRef<IPulsacion[]>([])
+  const origenRef = useRef<number | null>(null)
+  useEffect(() => {
+    // Se fija al montar: cada texto nuevo monta un MotorTipeo nuevo (prop key).
+    origenRef.current = performance.now()
+  }, [])
 
   // ── Refs internos ─────────────────────────────────────────────────────────
-  const indicadorActual = useRef<number>(0)
   const tiempoInicio = useRef<number | null>(null)
-  const tiempoFin = useRef<number | null>(null)
-  const contadorErrores = useRef<number>(0)
-  // Todas las teclas de carácter pulsadas, incluidas las que luego se borran.
-  // Es el denominador de la precisión.
-  const contadorPulsaciones = useRef<number>(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const contenedorRef = useRef<HTMLDivElement>(null)
   const composingRef = useRef(false)
@@ -110,19 +100,20 @@ export function useMotorTipeo({ textoObjetivo, onIniciar, onReintentar }: IUseMo
   const onReintentarRef = useRef(onReintentar)
   useEffect(() => { onReintentarRef.current = onReintentar }, [onReintentar])
 
-  // ── Guardar estados (ref + useState a la vez) ─────────────────────────────
-  // Siempre creamos un array NUEVO en vez de modificar el existente: React
-  // compara la referencia del array para decidir si re-renderiza, así que
-  // mutar el mismo array no actualizaría la pantalla.
-  const guardarEstados = useCallback((nuevos: EstadoCaracter[]) => {
-    estadosRef.current = nuevos
-    setEstadosCaracteres(nuevos)
-  }, [])
+  const onTerminarRef = useRef(onTerminar)
+  useEffect(() => { onTerminarRef.current = onTerminar }, [onTerminar])
 
-  // ── Procesamiento de caracteres ───────────────────────────────────────────
-  const procesarCaracter = useCallback((caracter: string) => {
-    const indice = indicadorActual.current
-    if (indice >= textoObjetivo.length) return
+  // ── Aplicar una acción ────────────────────────────────────────────────────
+  // Único punto por el que pasan las teclas: calcula el estado siguiente con
+  // las reglas de lib/motor.ts, actualiza la pantalla, anota la pulsación y
+  // detecta el final.
+  const aplicar = useCallback((accion: AccionMotor) => {
+    const antes = motorRef.current
+    const despues = aplicarAccion(antes, accion, textoObjetivo)
+
+    // Mismo objeto = la acción no cambió nada (borrar sin haber escrito,
+    // teclear después de terminar). No se dibuja ni se anota.
+    if (despues === antes) return
 
     // Transición: esperando → jugando
     if (tiempoInicio.current === null) {
@@ -130,63 +121,41 @@ export function useMotorTipeo({ textoObjetivo, onIniciar, onReintentar }: IUseMo
       setFaseJuego("jugando")
       onIniciarRef.current?.()
     }
+    const inicio = tiempoInicio.current
 
-    const esperado = textoObjetivo[indice]
-    const esCorrecta = caracter === esperado
-
-    contadorPulsaciones.current += 1
-    if (!esCorrecta) {
-      contadorErrores.current += 1
-    }
-
-    const nuevos = [...estadosRef.current]
-    nuevos[indice] = esCorrecta ? "correcto" : "error"
-    guardarEstados(nuevos)
-
-    indicadorActual.current = indice + 1
+    motorRef.current = despues
+    setEstadosCaracteres(despues.estados)
+    registroRef.current.push({
+      t: Math.round(performance.now() - (origenRef.current ?? performance.now())),
+      tecla: teclaDesdeAccion(accion),
+    })
 
     // Transición: jugando → terminado
-    if (indice + 1 >= textoObjetivo.length) {
-      tiempoFin.current = Date.now()
-      const segundos = (tiempoFin.current - tiempoInicio.current) / 1000
+    if (estaTerminado(despues)) {
+      const segundos = (Date.now() - inicio) / 1000
 
       setResultadosFinales({
-        ...calcularMetricas(
-          estadosRef.current,
-          contadorPulsaciones.current,
-          contadorErrores.current,
-          segundos,
-        ),
+        ...calcularMetricas(despues, segundos),
         tiempo: Math.round(segundos * 10) / 10,
       })
       setFaseJuego("terminado")
+      onTerminarRef.current?.(registroRef.current)
     }
-  }, [textoObjetivo, guardarEstados])
+  }, [textoObjetivo])
+
+  // ── Procesamiento de caracteres ───────────────────────────────────────────
+  const procesarCaracter = useCallback((caracter: string) => {
+    aplicar({ tipo: "caracter", caracter })
+  }, [aplicar])
 
   // ── Corrección (Backspace) ────────────────────────────────────────────────
   // porPalabra = false → Backspace: borra un carácter.
   // porPalabra = true  → Ctrl+Backspace (Windows/Linux) u Option+Backspace
   //                      (Mac): borra hasta el inicio de la palabra.
-  //
-  // Borrar NO descuenta errores: contadorErrores queda igual. Un error
-  // corregido sigue bajando la precisión, pero ya no baja el WPM neto,
-  // porque el carácter vuelve a "pendiente" y se puede escribir bien.
+  // Las reglas (qué se borra, qué pasa con los errores) están en lib/motor.ts.
   const retroceder = useCallback((porPalabra: boolean) => {
-    const indice = indicadorActual.current
-
-    // Nada que borrar si no se ha escrito nada o si la partida ya terminó.
-    if (indice === 0 || tiempoFin.current !== null) return
-
-    const destino = porPalabra
-      ? calcularInicioPalabra(textoObjetivo, indice)
-      : indice - 1
-
-    const nuevos = [...estadosRef.current]
-    nuevos.fill("pendiente", destino, indice)
-    guardarEstados(nuevos)
-
-    indicadorActual.current = destino
-  }, [textoObjetivo, guardarEstados])
+    aplicar({ tipo: "borrar", porPalabra })
+  }, [aplicar])
 
   // ── Captura de Backspace ──────────────────────────────────────────────────
   // ¿Por qué onKeyDown y no onInput como el resto de teclas?
@@ -248,12 +217,7 @@ export function useMotorTipeo({ textoObjetivo, onIniciar, onReintentar }: IUseMo
       const segundos = (Date.now() - tiempoInicio.current) / 1000
       if (segundos <= 0) return
 
-      setMetricasEnVivo(calcularMetricas(
-        estadosRef.current,
-        contadorPulsaciones.current,
-        contadorErrores.current,
-        segundos,
-      ))
+      setMetricasEnVivo(calcularMetricas(motorRef.current, segundos))
     }, MOTOR.metricasUpdateMs)
 
     return () => clearInterval(intervalo)

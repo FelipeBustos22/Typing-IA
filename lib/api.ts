@@ -8,7 +8,8 @@
 // - Fácil de mockear en tests
 // - Agregar nuevos endpoints solo requiere una nueva función aquí
 
-import type { CodigoError, IReto, IRespuestaError, ITextoGenerado } from "@/types"
+import type { IPulsacion } from "@/lib/motor"
+import type { CodigoError, EstadoIntento, IRespuestaError, IRetoHoy, ITextoGenerado } from "@/types"
 
 // ── Errores ───────────────────────────────────────────────────────────────────
 
@@ -94,10 +95,25 @@ export function generarTextoAPI(tematica: string): Promise<ITextoGenerado> {
 }
 
 /**
- * Pide el reto del día (requiere sesión iniciada: el navegador envía las
- * cookies de sesión automáticamente porque la petición es al mismo dominio).
- * Lanza un ErrorAPI si la petición falla.
+ * Pide los datos del reto de hoy y el estado de tu intento oficial (requiere
+ * sesión iniciada: el navegador envía las cookies de sesión automáticamente
+ * porque la petición es al mismo dominio). El texto solo viene si el intento
+ * ya empezó. Lanza un ErrorAPI si la petición falla.
  */
-export function obtenerRetoHoyAPI(): Promise<IReto> {
-  return pedirJSON<IReto>("/api/reto/hoy")
+export function obtenerRetoHoyAPI(): Promise<IRetoHoy> {
+  return pedirJSON<IRetoHoy>("/api/reto/hoy")
+}
+
+/** Empieza el intento oficial: desde aquí corre el reloj del servidor. */
+export function comenzarIntentoAPI(): Promise<EstadoIntento> {
+  return pedirJSON<EstadoIntento>("/api/reto/intento", { method: "POST" })
+}
+
+/** Envía el registro de pulsaciones para que el servidor lo verifique. */
+export function enviarResultadoAPI(fecha: string, pulsaciones: IPulsacion[]): Promise<EstadoIntento> {
+  return pedirJSON<EstadoIntento>("/api/reto/intento/resultado", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fecha, pulsaciones }),
+  })
 }

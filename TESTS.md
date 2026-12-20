@@ -86,7 +86,30 @@ lib/supabase/
 componentes/
   RetoDelDia.tsx
   RetoDelDia.test.tsx
+lib/
+  motor.ts            ← reglas del motor (compartidas cliente/servidor)
+  motor.test.ts
+  verificacion.ts
+  verificacion.test.ts
+  ranking.ts
+  ranking.test.ts
+  intentos.ts
+  intentos.test.ts
+  pruebas/almacenes.ts  ← ayudas para tests (almacén falso, escribir un texto)
+app/api/reto/intento/
+  route.test.ts
+  resultado/route.test.ts
 ```
+
+### Intento oficial y ranking (reto diario)
+
+- **`lib/motor.test.ts`** — las reglas del motor como funciones puras: carácter correcto/incorrecto, borrar letra y palabra, no-ops (devuelven el mismo objeto), métricas; y **reproducir el registro de pulsaciones da exactamente el mismo estado** que jugarlo.
+- **`lib/verificacion.test.ts`** — un registro honesto se acepta y el tiempo es el del servidor; se rechazan: tiempo vencido, pulsaciones desordenadas, registro más largo que el tiempo real, texto incompleto y velocidad imposible (texto "pegado").
+- **`lib/ranking.test.ts`** — orden por wpm, luego precisión, luego quién terminó primero; precisión mínima de 80 % y marca de tu fila.
+- **`lib/intentos.test.ts`** — con un almacén falso: comenzar no reinicia el reloj, un intento viejo queda "vencido", finalizar guarda completado o rechazado, un segundo envío no reemplaza al primero y el resultado trae tu puesto.
+- **`app/api/reto/intento/route.test.ts`** — sin sesión 401 sin tocar la base de datos; comenzar guarda la hora del servidor y entrega el texto; un segundo POST no reinicia el reloj (reloj falso con `vi.setSystemTime`).
+- **`app/api/reto/intento/resultado/route.test.ts`** — el resultado se calcula con el tiempo del servidor; cifras inventadas en el cuerpo se ignoran; registro incompleto → rechazado; cuerpos inválidos (no JSON, vacío, tiempo negativo, "tecla" de varias letras, fecha mal escrita) → 400 sin tocar el intento.
+- **`componentes/RetoDelDia.test.tsx`** — aviso con las reglas sin mostrar el texto; el texto se pide recién al terminar la cuenta regresiva 3-2-1; al terminar se envía el registro (no un resultado) y se muestra el puesto; intento completado → resultado y práctica que no cuenta; si falla el envío, "reenviar" manda el mismo registro.
 
 ### `lib/reto.test.ts`
 
@@ -97,13 +120,13 @@ componentes/
 
 ### `app/api/reto/hoy/route.test.ts`
 
-Con la sesión, el almacén y la IA reemplazados por `vi.mock`: sin sesión responde 401 (`SIN_SESION`) sin tocar la base de datos ni la IA; con sesión devuelve el reto; si falla la IA o la base de datos responde 503 **sin el detalle interno** (ni "Groq" ni "Invalid API key" en el mensaje), con una referencia que coincide con la que quedó en el log.
+Con la sesión, el almacén y la IA reemplazados por `vi.mock`: sin sesión responde 401 (`SIN_SESION`) sin tocar la base de datos ni la IA; antes de empezar el intento devuelve los datos públicos **pero no el texto**; con el intento en curso (recargó la página) sí lo devuelve, con el tiempo transcurrido; si falla la IA o la base de datos responde 503 **sin el detalle interno** (ni "Groq" ni "Invalid API key" en el mensaje), con una referencia que coincide con la que quedó en el log.
 
 ### Manejo de errores
 
 - **`lib/api.test.ts`** — con `fetch` reemplazado (`vi.stubGlobal`): un error de nuestra API llega como `ErrorAPI` con mensaje, código y referencia; una respuesta HTML (ej: 504 de la plataforma) da un mensaje genérico en vez de "Unexpected token"; sin conexión avisa "no hay conexión"; `aErrorAPI` convierte cualquier otro error en el mensaje genérico.
 - **`lib/supabase/sesion.test.ts`** — `obtenerUsuarioSesion` con Supabase falso: devuelve el usuario de GitHub, `null` sin sesión, `null` si Supabase no responde (la página no se rompe) y **vuelve a lanzar** los errores internos de Next.js (`unstable_rethrow`).
-- **`componentes/RetoDelDia.test.tsx`** — con la sesión vencida ofrece "entrar con GitHub" en vez de "reintentar"; con un error del servidor muestra la referencia y el botón reintentar vuelve a pedir el reto.
+- **`componentes/RetoDelDia.test.tsx`** — al cargar: con la sesión vencida ofrece "entrar con GitHub" en vez de "reintentar"; con un error del servidor muestra la referencia y el botón reintentar vuelve a pedir el reto.
 - **`componentes/SelectorTematica.test.tsx`** — además de la accesibilidad: el error muestra mensaje y referencia, y un error inesperado del cliente muestra el mensaje genérico, no el técnico.
 - **`app/api/texto-generado/route.test.ts`** — los 400 traen el código `DATOS_INVALIDOS` y el 503 no revela el proveedor ni el código HTTP original.
 

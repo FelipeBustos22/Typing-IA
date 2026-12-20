@@ -96,6 +96,8 @@ Abre [http://localhost:3000](http://localhost:3000) en tu navegador.
 
 La página `/reto` ofrece un texto por día, el mismo para todos, generado por la IA la primera vez que alguien lo pide. Para jugarlo hay que entrar con GitHub. El modo práctica (`/`) funciona sin nada de esto.
 
+Cada jugador tiene **un intento oficial por día**: el texto se revela tras una cuenta regresiva y desde ese momento el servidor mide el tiempo. Al terminar, el navegador envía el registro de pulsaciones y el servidor lo reproduce para calcular el resultado (ver [SEGURIDAD.md](./SEGURIDAD.md)). El ranking del día es público; después se puede repetir el texto como práctica, sin que cuente.
+
 Configuración (una sola vez), con la [CLI de Supabase](https://supabase.com/docs/guides/cli) instalada:
 
 ```bash
@@ -152,11 +154,19 @@ app/
   api/texto-generado/
     route.ts                  # Endpoint POST — orquesta IA y rate limiting
   api/reto/hoy/
-    route.ts                  # Endpoint GET — texto del día (requiere sesión)
+    route.ts                  # Endpoint GET — datos del reto y estado de tu intento
+  api/reto/intento/
+    route.ts                  # Endpoint POST — empieza el intento oficial (entrega el texto)
+    resultado/route.ts        # Endpoint POST — recibe y verifica las pulsaciones
 componentes/
   MotorTipeo.tsx              # Motor de mecanografía (Client Component)
+  PanelResultados.tsx         # Las 4 cifras del resultado (práctica y oficial)
   SelectorTematica.tsx        # Selector de temáticas + fetch a la API
-  RetoDelDia.tsx              # Carga el reto del día y monta el motor
+  RetoDelDia.tsx              # Recorrido del reto: aviso, cuenta regresiva, intento, resultado
+  AvisoIntentoOficial.tsx     # Reglas del intento oficial antes de empezar
+  CuentaRegresiva.tsx         # 3, 2, 1 antes de revelar el texto
+  ResultadoOficial.tsx        # Resultado verificado y puesto en el ranking
+  RankingDelDia.tsx           # Ranking del día (Server Component, lee la base de datos)
   Navbar.tsx                  # Barra de navegación (secciones | cuenta)
   EnlaceNav.tsx               # Enlace que marca la sección actual
 hooks/
@@ -166,11 +176,16 @@ lib/
   ollama.ts                   # Lógica de comunicación con Ollama y Groq
   rate-limit.ts               # Rate limiter en memoria (dos ventanas)
   calculos.ts                 # Funciones puras: WPM (neto y bruto) y precisión
+  motor.ts                    # Reglas del motor y reproducción del registro de pulsaciones
+  verificacion.ts             # Verifica en el servidor el registro de un intento oficial
+  intentos.ts                 # Comenzar, consultar y finalizar el intento oficial
+  ranking.ts                  # Orden del ranking y precisión mínima
   normalizar.ts               # Limpia el texto de la IA para que sea tecleable
   errores.ts                  # Respuestas de error de la API y registro con referencia
   api.ts                      # Cliente de la API: fetch tipado y ErrorAPI
   reto.ts                     # Fecha, número y temática del reto; obtener o crear el del día
-  supabase/                   # Clientes de Supabase (sesión y admin) y renovación de sesión
+  supabase/                   # Clientes de Supabase (sesión y admin), almacenes de retos e intentos
+  pruebas/                    # Ayudas para los tests (almacén falso en memoria)
 supabase/
   config.jsonc                # Configuración de la CLI (URLs de login, proveedor GitHub)
   migrations/                 # Esquema de la base de datos en SQL

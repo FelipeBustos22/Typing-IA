@@ -71,7 +71,7 @@ Si en el futuro se permiten tematicas libres, hay que hacerlo de forma explicita
 | Clave secreta (`SUPABASE_SECRET_KEY`) | Solo en `lib/supabase/admin.ts`, sin prefijo `NEXT_PUBLIC_` | Salta RLS. Sin el prefijo, Next.js nunca la incluye en el JavaScript del navegador. |
 | RLS (Row Level Security) | Activado en todas las tablas, **sin politicas**, y `revoke all` a `anon` y `authenticated` | Nadie puede consultar la base de datos directamente con la API de Supabase: todo pasa por nuestros Route Handlers. |
 | Identidad del usuario | `getClaims()` (verifica la firma del token), nunca `getSession()` en el servidor | `getSession()` lee la cookie sin verificarla, y una cookie se puede falsificar. |
-| Texto del reto | `GET /api/reto/hoy` exige sesion | Solo cuentas reales de GitHub pueden hacer que la IA genere el texto del dia. |
+| Texto del reto | `GET /api/reto/hoy` exige sesion y **no incluye el texto** hasta que empiezas el intento oficial | Solo cuentas reales de GitHub pueden hacer que la IA genere el texto del dia, y nadie puede leerlo ni ensayarlo antes de que corra su reloj. |
 | Login con GitHub | Flujo OAuth con PKCE y URLs de redireccion permitidas en `supabase/config.jsonc` | El codigo que devuelve GitHub solo sirve junto con el verificador guardado en la cookie del mismo navegador, y Supabase no redirige a URLs fuera de la lista. |
 | Secretos de la CLI | Contrasena de la BD y credenciales de la OAuth App solo en `.env.local` | `config.jsonc` las referencia con `env(...)`: nunca quedan en el repositorio. |
 | `supabase config push` | Revisar antes `supabase config diff`; `config.jsonc` declara valores pensados para un Supabase local | Un push sin revisar habria desactivado la confirmacion de email y el MFA del proyecto en la nube. Los valores del archivo se igualaron a los remotos. |
@@ -87,6 +87,25 @@ Si en el futuro se permiten tematicas libres, hay que hacerlo de forma explicita
 | Detalle del error | Solo en el log del servidor, con una referencia corta que tambien ve el usuario | Permite investigar un reporte ("referencia a1b2c3d4") sin exponer nada. |
 | Pantallas de error (`error.tsx`, `global-error.tsx`) | Muestran un mensaje generico y el `digest` de Next.js, nunca `error.message` | En produccion Next.js ya oculta el mensaje de los errores del servidor; los del navegador se escriben solo en la consola. |
 | Tiempo maximo de la IA | `AbortSignal.timeout` (30 s) en las llamadas a Groq y Ollama | Un proveedor colgado no deja peticiones abiertas indefinidamente consumiendo recursos del servidor. |
+
+---
+
+### 6. Ranking del reto: el servidor no confia en el navegador
+
+El navegador no envia "hice 80 wpm": envia el **registro de pulsaciones** (`{ t, tecla }` por cada tecla) y el servidor calcula todo (`lib/verificacion.ts`).
+
+| Elemento | Medida | Por que importa |
+|---|---|---|
+| Tiempo del intento | Lo mide el servidor: desde que entrega el texto (`iniciado_en`) hasta que llega el resultado | El navegador no puede "acortar" su tiempo. Recargar la pagina no detiene el reloj. |
+| Un intento por dia | `unique (usuario_id, fecha)` en la tabla `intentos`; el intento se gasta al mostrar el texto, no al terminarlo | No se puede ver el texto, abandonar y volver a intentar. Las repeticiones son practica y no cuentan. |
+| Resultado | Se reproduce el registro con las mismas reglas del motor (`lib/motor.ts`) | Cifras inventadas en el cuerpo de la peticion se ignoran; solo cuentan las pulsaciones. |
+| Registro coherente | Tiempos en orden, que no duren mas que el tiempo real (+2 s de tolerancia), que completen el texto, maximo 10 minutos | Un registro fabricado a mano tiene que ser coherente con el reloj del servidor. |
+| Velocidad humana | Mas de 250 wpm brutos se rechaza | Un script que "pega" el texto de golpe queda fuera. |
+| Forma de los datos | Zod: maximo 5.000 pulsaciones, cada tecla de un solo caracter, cuerpo de maximo 300 KB | Evita cuerpos enormes o con datos que el motor no sabe interpretar. |
+| Envio unico | El resultado solo se guarda si el intento sigue `en_curso` | Un segundo envio (por ejemplo, uno mas rapido) no reemplaza al primero. |
+| CSRF | Las cookies de sesion de Supabase son `SameSite=Lax` | Otro sitio no puede hacer que tu navegador envie un POST con tu sesion a la API. |
+
+**El limite honesto:** un programa que simule pulsaciones humanas (ritmo creible, unos pocos errores) podria pasar la verificacion. Detectarlo exigiria analisis estadistico del ritmo, que no vale la pena para un portafolio. Lo que si queda garantizado: nadie puede inventar un tiempo menor al real ni jugar mas de una vez.
 
 ---
 

@@ -5,11 +5,14 @@
 // Component no puede hacer).
 //
 // Calcula aquí lo que es público (número, temática y fecha del reto) y revisa
-// si hay sesión. El texto del reto NO se envía desde aquí: lo pide
-// RetoDelDia (Client Component) a /api/reto/hoy, solo si hay sesión.
+// si hay sesión. El texto del reto NO se envía desde aquí: lo entrega la API
+// solo cuando empiezas el intento oficial (ver RetoDelDia).
+//
+// El ranking se muestra a todos, con o sin sesión.
 
 import type { Metadata } from "next"
 import RetoDelDia from "@/componentes/RetoDelDia"
+import RankingDelDia from "@/componentes/RankingDelDia"
 import { iniciarSesionConGithub } from "@/app/auth/acciones"
 import { supabaseConfigurado } from "@/lib/env"
 import { obtenerUsuarioSesion } from "@/lib/supabase/sesion"
@@ -90,6 +93,8 @@ export default async function PaginaReto({ searchParams }: IPaginaRetoProps) {
           </div>
         </section>
       )}
+
+      {supabaseConfigurado && <RankingDelDia fecha={fecha} usuarioId={usuario?.id ?? null} />}
     </div>
   )
 }

@@ -28,6 +28,23 @@ export const RETO = {
   zonaHoraria: "America/Santiago",
   // Fecha del reto #1. El número de cada reto se calcula a partir de aquí.
   fechaInicio: "2026-12-19",
+
+  // ── Intento oficial ──
+  // Segundos de cuenta regresiva antes de pedir el texto: es el aviso para
+  // que el jugador esté atento. El reloj del servidor empieza DESPUÉS.
+  cuentaRegresivaS: 3,
+  // Tiempo máximo para terminar. Pasado este tiempo, el intento vence.
+  tiempoMaximoIntentoMs: 10 * 60_000,
+  // Margen para la latencia y las diferencias entre el reloj del navegador
+  // y el del servidor al comparar el registro con el tiempo real.
+  toleranciaRelojMs: 2_000,
+  // Por encima de esta velocidad (WPM bruto) el intento se rechaza: el récord
+  // humano sostenido ronda los 200 WPM.
+  wpmMaximo: 250,
+  // Precisión mínima (%) para entrar al ranking.
+  precisionMinimaRanking: 80,
+  // Cuántas filas muestra el ranking del día.
+  filasRanking: 20,
 } as const
 
 // ── IA ───────────────────────────────────────────────────────────────────────

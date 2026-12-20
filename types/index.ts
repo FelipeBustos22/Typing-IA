@@ -11,6 +11,46 @@ export interface IReto {
     texto: string
 }
 
+// ── Intento oficial del reto (Fase 4, etapa 2) ───────────────────────────────
+
+// Resultado verificado por el servidor, con la posición en el ranking del día.
+export interface IResultadoOficial {
+    wpm: number
+    wpmBruto: number
+    precision: number
+    tiempo: number              // segundos, medidos por el servidor
+    puesto: number | null       // null = no entra al ranking (precisión bajo el mínimo)
+    participantes: number       // cuántos jugadores hay en el ranking del día
+}
+
+// Lo que el jugador ve según su intento de hoy. El texto solo viaja cuando
+// el intento ya empezó: antes de eso, nadie puede verlo ni practicarlo.
+export type EstadoIntento =
+    | { estado: "sin_intento" }
+    | { estado: "en_curso"; texto: string; msTranscurridos: number }
+    | { estado: "vencido"; texto: string }
+    | { estado: "completado"; texto: string; resultado: IResultadoOficial }
+    | { estado: "rechazado"; texto: string; motivo: string }
+
+// Respuesta de GET /api/reto/hoy: datos públicos del reto + tu intento.
+export interface IRetoHoy {
+    fecha: string
+    numero: number
+    tematica: string
+    largo: number               // cantidad de caracteres (el texto no se envía)
+    intento: EstadoIntento
+}
+
+// Una fila del ranking tal como se muestra.
+export interface IFilaRanking {
+    puesto: number
+    usuario: string
+    avatarUrl: string | null
+    wpm: number
+    precision: number
+    esTuyo: boolean
+}
+
 // Usuario con sesión iniciada (datos públicos de su cuenta de GitHub).
 export interface IUsuarioSesion {
     id: string

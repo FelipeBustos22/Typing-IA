@@ -9,7 +9,33 @@ export type Database = {
   }
   "public": {
           Tables: {
-            "perfiles": {
+            "intentos": {
+                  Row: {
+                    "estado": string,"fecha": string,"id": string,"iniciado_en": string,"motivo_rechazo": string | null,"precision": number | null,"pulsaciones": Json | null,"terminado_en": string | null,"tiempo_ms": number | null,"usuario_id": string,"wpm": number | null,"wpm_bruto": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "estado"?: string,"fecha": string,"id"?: string,"iniciado_en"?: string,"motivo_rechazo"?: string | null,"precision"?: number | null,"pulsaciones"?: Json | null,"terminado_en"?: string | null,"tiempo_ms"?: number | null,"usuario_id": string,"wpm"?: number | null,"wpm_bruto"?: number | null
+                  }
+                  Update: {
+                    "estado"?: string,"fecha"?: string,"id"?: string,"iniciado_en"?: string,"motivo_rechazo"?: string | null,"precision"?: number | null,"pulsaciones"?: Json | null,"terminado_en"?: string | null,"tiempo_ms"?: number | null,"usuario_id"?: string,"wpm"?: number | null,"wpm_bruto"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "intentos_fecha_fkey"
+      columns: ["fecha"]
+isOneToOne: false
+      referencedRelation: "retos"
+      referencedColumns: ["fecha"]
+    },{
+      foreignKeyName: "intentos_usuario_id_fkey"
+      columns: ["usuario_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"perfiles": {
                   Row: {
                     "avatar_url": string | null,"creado_en": string,"id": string,"usuario_github": string
                   }
