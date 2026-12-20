@@ -81,12 +81,19 @@ Abre [http://localhost:3000](http://localhost:3000) en tu navegador.
 
 ## Despliegue en producción
 
-1. Despliega el repositorio en [Vercel](https://vercel.com) (o cualquier plataforma Node.js)
-2. En el dashboard de tu plataforma, añade la variable de entorno:
-   ```
-   GROQ_API_KEY = tu_api_key_de_groq
-   ```
-3. La aplicación usará Groq automáticamente. No se requiere ningún otro cambio.
+1. Despliega el repositorio en [Vercel](https://vercel.com) (o cualquier plataforma Node.js). Con el repositorio conectado, cada push a `master` se despliega solo.
+2. En *Settings → Environment Variables* (entorno *Production*), añade:
+
+   | Variable | Para qué |
+   |---|---|
+   | `GROQ_API_KEY` | Generar los textos con Groq (si existe, la app usa Groq en vez de Ollama) |
+   | `NEXT_PUBLIC_SUPABASE_URL` | Reto diario: dirección del proyecto de Supabase |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Reto diario: login con GitHub |
+   | `SUPABASE_SECRET_KEY` | Reto diario: leer y guardar retos e intentos (márcala como *Sensitive*) |
+
+   No hacen falta en Vercel: `OLLAMA_*`, `SUPABASE_DB_PASSWORD` ni `SUPABASE_AUTH_EXTERNAL_GITHUB_*` (solo los usa la CLI de Supabase en tu máquina). El archivo `.env.local` nunca se sube.
+3. Agrega la URL de producción en `supabase/config.jsonc` (`site_url` y `additional_redirect_urls`) y envíala con `supabase config diff` y `supabase config push`. Sin esto, el login con GitHub te devuelve a `localhost`.
+4. Si cambias una variable después de desplegar, vuelve a desplegar (*Deployments → Redeploy*): Vercel las lee al construir la app.
 
 > El rate limiting (5 req/min, 30 req/día por IP) se activa automáticamente en producción para proteger la cuota de la API. En desarrollo local no aplica.
 

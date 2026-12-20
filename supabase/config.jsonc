@@ -186,13 +186,17 @@
     "enabled": true,
     // The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
     // in emails.
-    "site_url": "http://localhost:3000",
+    // typingAI: la URL de producción. Si una redirección no está en la lista de
+    // abajo, Supabase manda al usuario aquí.
+    "site_url": "https://typing-ia.vercel.app",
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    // typingAI: la ruta app/auth/callback recibe el código de GitHub. Al desplegar, agregar
-    // aquí también la URL de producción (https://<dominio>/auth/callback).
-    "additional_redirect_urls": ["http://localhost:3000/auth/callback"],
+    // typingAI: la ruta app/auth/callback recibe el código de GitHub, en local y en producción.
+    "additional_redirect_urls": [
+      "http://localhost:3000/auth/callback",
+      "https://typing-ia.vercel.app/auth/callback"
+    ],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.
