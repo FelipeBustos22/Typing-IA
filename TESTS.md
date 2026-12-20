@@ -78,6 +78,14 @@ app/auth/callback/
 lib/
   reto.ts
   reto.test.ts
+  api.ts
+  api.test.ts
+lib/supabase/
+  sesion.ts
+  sesion.test.ts
+componentes/
+  RetoDelDia.tsx
+  RetoDelDia.test.tsx
 ```
 
 ### `lib/reto.test.ts`
@@ -89,7 +97,15 @@ lib/
 
 ### `app/api/reto/hoy/route.test.ts`
 
-Con la sesión, el almacén y la IA reemplazados por `vi.mock`: sin sesión responde 401 sin tocar la base de datos ni la IA; con sesión devuelve el reto; si algo falla responde 503.
+Con la sesión, el almacén y la IA reemplazados por `vi.mock`: sin sesión responde 401 (`SIN_SESION`) sin tocar la base de datos ni la IA; con sesión devuelve el reto; si falla la IA o la base de datos responde 503 **sin el detalle interno** (ni "Groq" ni "Invalid API key" en el mensaje), con una referencia que coincide con la que quedó en el log.
+
+### Manejo de errores
+
+- **`lib/api.test.ts`** — con `fetch` reemplazado (`vi.stubGlobal`): un error de nuestra API llega como `ErrorAPI` con mensaje, código y referencia; una respuesta HTML (ej: 504 de la plataforma) da un mensaje genérico en vez de "Unexpected token"; sin conexión avisa "no hay conexión"; `aErrorAPI` convierte cualquier otro error en el mensaje genérico.
+- **`lib/supabase/sesion.test.ts`** — `obtenerUsuarioSesion` con Supabase falso: devuelve el usuario de GitHub, `null` sin sesión, `null` si Supabase no responde (la página no se rompe) y **vuelve a lanzar** los errores internos de Next.js (`unstable_rethrow`).
+- **`componentes/RetoDelDia.test.tsx`** — con la sesión vencida ofrece "entrar con GitHub" en vez de "reintentar"; con un error del servidor muestra la referencia y el botón reintentar vuelve a pedir el reto.
+- **`componentes/SelectorTematica.test.tsx`** — además de la accesibilidad: el error muestra mensaje y referencia, y un error inesperado del cliente muestra el mensaje genérico, no el técnico.
+- **`app/api/texto-generado/route.test.ts`** — los 400 traen el código `DATOS_INVALIDOS` y el 503 no revela el proveedor ni el código HTTP original.
 
 ### `app/auth/callback/route.test.ts`
 

@@ -11,11 +11,15 @@
 import { useEffect, useState } from "react"
 import type { IReto } from "@/types"
 import MotorTipeo from "@/componentes/MotorTipeo"
-import { obtenerRetoHoyAPI } from "@/lib/api"
+import { aErrorAPI, obtenerRetoHoyAPI, type ErrorAPI } from "@/lib/api"
+// Un Client Component puede importar una Server Action y usarla en un <form>:
+// la función se sigue ejecutando en el servidor.
+import { iniciarSesionConGithub } from "@/app/auth/acciones"
 
 export default function RetoDelDia() {
   const [reto, setReto] = useState<IReto | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // Guardamos el error completo (no solo el texto) para saber su código.
+  const [error, setError] = useState<ErrorAPI | null>(null)
 
   // Contador de intentos de carga: cambiarlo vuelve a ejecutar el efecto de
   // abajo (es su dependencia). Lo usa el botón "reintentar".
@@ -36,7 +40,7 @@ export default function RetoDelDia() {
         if (!cancelado) setReto(datos)
       })
       .catch((err: unknown) => {
-        if (!cancelado) setError(err instanceof Error ? err.message : "Error desconocido")
+        if (!cancelado) setError(aErrorAPI(err))
       })
 
     return () => { cancelado = true }
@@ -65,13 +69,30 @@ export default function RetoDelDia() {
         {error ? (
           <div role="alert" className="flex flex-col gap-3 animar-aparicion">
             <p className="text-sm text-error">no se pudo cargar el reto de hoy</p>
-            <p className="text-xs text-muted">{error}</p>
-            <button
-              onClick={reintentar}
-              className="self-start px-4 py-1.5 text-sm rounded-sm border border-acento/50 text-acento hover:border-acento hover:bg-acento/5 transition-all duration-150"
-            >
-              reintentar
-            </button>
+            <p className="text-xs text-muted">{error.message}</p>
+            {error.referencia && (
+              <p className="text-[11px] text-opaco">referencia: {error.referencia}</p>
+            )}
+
+            {/* Con la sesión vencida, "reintentar" fallaría igual: ofrecemos
+                volver a entrar. Para cualquier otro error, reintentar. */}
+            {error.codigo === "SIN_SESION" ? (
+              <form action={iniciarSesionConGithub}>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 text-sm rounded-sm border border-acento/50 text-acento hover:border-acento hover:bg-acento/5 transition-all duration-150"
+                >
+                  entrar con GitHub
+                </button>
+              </form>
+            ) : (
+              <button
+                onClick={reintentar}
+                className="self-start px-4 py-1.5 text-sm rounded-sm border border-acento/50 text-acento hover:border-acento hover:bg-acento/5 transition-all duration-150"
+              >
+                reintentar
+              </button>
+            )}
           </div>
         ) : (
           <div className="flex flex-col gap-3 w-full animar-aparicion">

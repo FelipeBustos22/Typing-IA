@@ -50,6 +50,8 @@ typing-fb-ia/
 │   ├── layout.tsx                # Layout raíz. Server Component. Define estructura HTML global, fuentes y metadatos.
 │   ├── page.tsx                  # Página principal (/). Server Component. Solo estructura y composición de componentes.
 │   ├── globals.css               # Estilos globales. Variables CSS y reset base de Tailwind.
+│   ├── error.tsx                 # Error boundary de las páginas: mensaje genérico + referencia (digest), nunca el error crudo.
+│   ├── global-error.tsx          # Error boundary del layout raíz (errores de la Navbar). Dibuja su propio <html>.
 │   ├── reto/page.tsx             # Página /reto. Server Component: número/temática del día y estado de sesión.
 │   ├── auth/
 │   │   ├── acciones.ts           # Server Actions: iniciarSesionConGithub y cerrarSesion.
@@ -63,6 +65,8 @@ typing-fb-ia/
 ├── componentes/                  # Componentes React reutilizables
 │   │                             # Los componentes del motor de tipado viven aquí como Client Components.
 │   │                             # Los componentes de layout estructural pueden ser Server Components.
+│   ├── Navbar.tsx                # Server Component: secciones a la izquierda, cuenta (avatar/salir) a la derecha.
+│   └── EnlaceNav.tsx             # Client Component mínimo: marca la sección actual con usePathname + aria-current.
 │
 ├── hooks/                        # Hooks propios (lógica reutilizable con estado de React)
 │   ├── useMotorTipeo.ts          # Lógica del motor: estados, input, Backspace, métricas.
@@ -76,6 +80,8 @@ typing-fb-ia/
 │   ├── normalizar.ts             # normalizarTexto: convierte la respuesta de la IA en texto tecleable
 │   │                             # (comillas, rayas, saltos de línea, introducciones). Se aplica en el servidor.
 │   ├── calculos.ts               # Funciones puras: calcularWpm, calcularPrecision y calcularInicioPalabra.
+│   ├── errores.ts                # SOLO servidor: responderError (formato común) y registrarError (log + referencia).
+│   ├── api.ts                    # Cliente: fetch tipado; todo error se convierte en ErrorAPI (mensaje mostrable + código).
 │   ├── reto.ts                   # Reto diario: fecha/número/temática del día (puras) y obtenerRetoDelDia.
 │   └── supabase/
 │       ├── sesion.ts             # Cliente con la sesión del usuario (login, getClaims). Clave publicable.
@@ -139,6 +145,17 @@ Estas decisiones están tomadas y no deben cuestionarse ni revertirse sin una ra
 **Regla:** Las tablas tienen RLS activado **sin políticas** y sin permisos para los roles públicos (`anon`, `authenticated`). Todo acceso a datos pasa por código de servidor con la clave secreta (`lib/supabase/admin.ts`). La identidad del usuario se comprueba siempre con `getClaims()` (`obtenerUsuarioSesion`), nunca con `getSession()`.
 
 **Por qué:** Es la misma idea que la regla 4.1: el navegador no es de confianza. Con RLS cerrado, aunque alguien use la clave publicable directamente contra la API de Supabase, no puede leer el texto del reto ni escribir resultados. Las reglas (quién puede hacer qué) viven en nuestros Route Handlers, donde se pueden testear. `getSession()` lee la cookie sin verificarla; `getClaims()` verifica la firma del token.
+
+### 4.6 Errores: mensaje para el usuario, detalle para el servidor
+
+**Regla:**
+- Toda respuesta de error de la API usa `responderError(codigo)` de `lib/errores.ts`: `{ error, codigo, referencia? }` (`IRespuestaError`). El mensaje es fijo, en lenguaje simple y sin detalles técnicos.
+- Todo error inesperado se registra con `registrarError(contexto, error)`, que escribe el detalle en el log del servidor y devuelve una referencia corta que se muestra al usuario.
+- En el cliente, todo error pasa por `ErrorAPI`/`aErrorAPI` (`lib/api.ts`): la UI muestra `error.message` y decide la acción según `error.codigo` (ej: `SIN_SESION` → botón de entrar).
+- Si Supabase no responde, la sesión se trata como "sin sesión" (`obtenerUsuarioSesion`, `proxy.ts`): el modo práctica nunca depende de Supabase.
+- `redirect()` y los errores internos de Next.js no se atrapan: dentro de un `catch`, llamar primero a `unstable_rethrow(error)`.
+
+**Por qué:** Un mensaje como "Invalid API key" no le sirve al usuario y le da pistas a un atacante sobre cómo está armado el sistema. La referencia une lo que ve el usuario con el log, sin exponer nada.
 
 ---
 
@@ -241,7 +258,9 @@ El ranking oficial requiere cuenta de GitHub. No se comparte el resultado hacia 
 - [x] Proyecto Supabase `typing-ia` (us-east-1) con migración `perfiles` + `retos` (RLS sin políticas).
 - [x] Texto del día generado en la primera petición del día y guardado; la fecha es clave primaria.
 - [x] Página `/reto` y endpoint `GET /api/reto/hoy` (el texto solo con sesión).
-- [ ] Login con GitHub probado de punta a punta (falta la OAuth App de GitHub).
+- [x] Login con GitHub probado de punta a punta (perfil y reto #2 guardados correctamente).
+- [x] Manejo de errores (regla 4.6): mensajes sin detalles técnicos, referencia + log, tiempo máximo para la IA y la app sigue funcionando si Supabase cae.
+- [x] Barra de navegación en dos grupos (secciones | cuenta) con la sección actual marcada.
 
 **Etapa 2 — Intento oficial y ranking verificado**
 - [ ] Un intento oficial por usuario y día (`UNIQUE(usuario, reto)`), el texto se revela al iniciarlo (hora de inicio en el servidor).

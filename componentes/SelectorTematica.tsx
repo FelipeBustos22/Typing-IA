@@ -8,7 +8,7 @@
 import { useId, useState } from "react"
 import type { ITextoGenerado } from "@/types"
 import MotorTipeo from "@/componentes/MotorTipeo"
-import { generarTextoAPI } from "@/lib/api"
+import { aErrorAPI, generarTextoAPI, type ErrorAPI } from "@/lib/api"
 
 // ─── Props ────────────────────────────────────────────────────────────────────
 interface ISelectorTematicaProps {
@@ -37,8 +37,8 @@ export default function SelectorTematica({ tematicas }: ISelectorTematicaProps) 
   // botones y mostrar el indicador de carga.
   const [cargando, setCargando] = useState<boolean>(false)
 
-  // Mensaje de error si algo falla. null = sin error.
-  const [error, setError] = useState<string | null>(null)
+  // Error si algo falla (mensaje para el usuario + referencia). null = sin error.
+  const [error, setError] = useState<ErrorAPI | null>(null)
 
   // true mientras el usuario está escribiendo activamente (fase "jugando").
   // Bloqueamos los botones de temática durante la partida para no interrumpir
@@ -85,9 +85,9 @@ export default function SelectorTematica({ tematicas }: ISelectorTematicaProps) 
       setResultado(datos)
 
     } catch (err) {
-      // Cualquier fallo (red caída, Ollama apagado, etc.) llega aquí.
-      const mensaje = err instanceof Error ? err.message : "Error desconocido"
-      setError(mensaje)
+      // Cualquier fallo (red caída, IA no disponible, límite alcanzado...)
+      // llega aquí, ya convertido en un mensaje que se puede mostrar.
+      setError(aErrorAPI(err))
     } finally {
       // finally se ejecuta SIEMPRE: tanto si el try tuvo éxito como si falló.
       // Es el lugar correcto para apagar el indicador de carga.
@@ -197,11 +197,14 @@ export default function SelectorTematica({ tematicas }: ISelectorTematicaProps) 
             {!cargando && error && (
               <div role="alert" className="flex flex-col gap-2 animar-aparicion">
                 <p className="text-sm text-error">
-                  no se pudo conectar con el modelo de IA
+                  no se pudo generar el texto
                 </p>
                 <p className="text-xs text-muted">
-                  {error}
+                  {error.message}
                 </p>
+                {error.referencia && (
+                  <p className="text-[11px] text-opaco">referencia: {error.referencia}</p>
+                )}
               </div>
             )}
 

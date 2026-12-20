@@ -9,6 +9,7 @@
 // IA solo se llama desde Route Handlers.
 
 import { NextResponse } from "next/server"
+import { responderError, registrarError } from "@/lib/errores"
 import { calcularFechaReto, obtenerRetoDelDia } from "@/lib/reto"
 import { crearAlmacenRetos } from "@/lib/supabase/retos"
 import { obtenerUsuarioSesion } from "@/lib/supabase/sesion"
@@ -16,22 +17,16 @@ import { generarTexto } from "@/lib/ollama"
 
 export async function GET() {
   const usuario = await obtenerUsuarioSesion()
-  if (!usuario) {
-    return NextResponse.json(
-      { error: "Inicia sesión con GitHub para ver el reto de hoy." },
-      { status: 401 },
-    )
-  }
+  if (!usuario) return responderError("SIN_SESION")
 
   try {
     const fecha = calcularFechaReto(new Date())
     const reto = await obtenerRetoDelDia(fecha, crearAlmacenRetos(), generarTexto)
     return NextResponse.json(reto)
   } catch (error) {
-    const mensaje = error instanceof Error ? error.message : "Error desconocido"
-    return NextResponse.json(
-      { error: `No se pudo obtener el reto de hoy. Detalle: ${mensaje}` },
-      { status: 503 },
-    )
+    // Puede fallar la base de datos o la IA. El detalle va al registro del
+    // servidor; el usuario recibe un mensaje genérico y la referencia.
+    const referencia = registrarError("api/reto/hoy", error)
+    return responderError("RETO_NO_DISPONIBLE", { referencia })
   }
 }

@@ -27,6 +27,7 @@ describe("GET /api/reto/hoy", () => {
     const respuesta = await GET()
 
     expect(respuesta.status).toBe(401)
+    expect((await respuesta.json()).codigo).toBe("SIN_SESION")
     expect(crearAlmacenRetos).not.toHaveBeenCalled()
     expect(generarTexto).not.toHaveBeenCalled()
   })
@@ -47,16 +48,45 @@ describe("GET /api/reto/hoy", () => {
     expect(generarTexto).not.toHaveBeenCalled()
   })
 
-  it("responde 503 si falla la base de datos o la IA", async () => {
+  it("responde 503 si falla la IA, sin mostrar el detalle interno", async () => {
+    const consola = vi.spyOn(console, "error").mockImplementation(() => {})
     vi.mocked(obtenerUsuarioSesion).mockResolvedValue(USUARIO)
     vi.mocked(crearAlmacenRetos).mockReturnValue({
       buscar: vi.fn(async () => null),
       insertarSiNoExiste: vi.fn(),
     })
-    vi.mocked(generarTexto).mockRejectedValue(new Error("Ollama no disponible"))
+    vi.mocked(generarTexto).mockRejectedValue(new Error("Groq respondió con error: 401"))
 
     const respuesta = await GET()
+    const datos = await respuesta.json()
 
     expect(respuesta.status).toBe(503)
+    expect(datos.codigo).toBe("RETO_NO_DISPONIBLE")
+    expect(datos.error).not.toContain("Groq")
+    // La referencia que ve el usuario es la misma que quedó en el registro.
+    expect(datos.referencia).toMatch(/^[0-9a-f]{8}$/)
+    expect(consola).toHaveBeenCalledWith(
+      expect.stringContaining(datos.referencia),
+      expect.any(Error),
+    )
+    consola.mockRestore()
+  })
+
+  it("responde 503 si falla la base de datos, sin mostrar el detalle interno", async () => {
+    const consola = vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.mocked(obtenerUsuarioSesion).mockResolvedValue(USUARIO)
+    vi.mocked(crearAlmacenRetos).mockReturnValue({
+      // El error real que vimos al probar con la clave secreta incompleta.
+      buscar: vi.fn(async () => { throw new Error("No se pudo leer el reto: Invalid API key") }),
+      insertarSiNoExiste: vi.fn(),
+    })
+
+    const respuesta = await GET()
+    const datos = await respuesta.json()
+
+    expect(respuesta.status).toBe(503)
+    expect(datos.error).not.toContain("Invalid API key")
+    expect(generarTexto).not.toHaveBeenCalled()
+    consola.mockRestore()
   })
 })

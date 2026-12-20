@@ -3,6 +3,7 @@ import { z } from "zod"
 import { generarTexto } from "@/lib/ollama"
 import { verificarRateLimit } from "@/lib/rate-limit"
 import { TEMATICAS } from "@/lib/config"
+import { responderError, registrarError } from "@/lib/errores"
 
 // ─── Schema de validación ─────────────────────────────────────────────────────
 // Zod valida el body de forma declarativa. Agregar campos futuros (dificultad,
@@ -46,21 +47,13 @@ export async function POST(request: Request) {
     const rateLimit = verificarRateLimit(ip)
 
     if (!rateLimit.permitido) {
-      const mensaje = rateLimit.motivo === "dia"
-        ? "Has alcanzado el límite diario. Vuelve mañana."
-        : "Demasiadas peticiones. Espera un momento antes de intentar de nuevo."
-
-      return NextResponse.json(
-        { error: mensaje },
-        {
-          status: 429,
-          headers: {
-            "X-RateLimit-Limit": rateLimit.motivo === "dia" ? "30" : "5",
-            "X-RateLimit-Remaining": "0",
-            "Retry-After": String(Math.ceil(rateLimit.resetEnMs / 1000)),
-          },
-        }
-      )
+      return responderError(rateLimit.motivo === "dia" ? "LIMITE_DIA" : "LIMITE_MINUTO", {
+        headers: {
+          "X-RateLimit-Limit": rateLimit.motivo === "dia" ? "30" : "5",
+          "X-RateLimit-Remaining": "0",
+          "Retry-After": String(Math.ceil(rateLimit.resetEnMs / 1000)),
+        },
+      })
     }
   }
 
@@ -69,18 +62,18 @@ export async function POST(request: Request) {
   try {
     rawBody = await request.json()
   } catch {
-    return NextResponse.json(
-      { error: "El body de la petición no es un JSON válido." },
-      { status: 400 }
-    )
+    return responderError("DATOS_INVALIDOS", {
+      mensaje: "El body de la petición no es un JSON válido.",
+    })
   }
 
   const resultado = BodySchema.safeParse(rawBody)
 
   if (!resultado.success) {
     // Zod devuelve un array de errores — tomamos el primer mensaje.
-    const mensaje = resultado.error.issues[0]?.message ?? "Datos inválidos."
-    return NextResponse.json({ error: mensaje }, { status: 400 })
+    // Este mensaje sí se devuelve tal cual: lo escribimos nosotros en el
+    // schema y no revela nada interno.
+    return responderError("DATOS_INVALIDOS", { mensaje: resultado.error.issues[0]?.message })
   }
 
   const { tematica } = resultado.data
@@ -92,11 +85,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ texto, tematica })
 
   } catch (error) {
-    const mensaje = error instanceof Error ? error.message : "Error desconocido"
-
-    return NextResponse.json(
-      { error: `No se pudo generar el texto. Detalle: ${mensaje}` },
-      { status: 503 }
-    )
+    // El detalle (ej: "Groq respondió con error: 401") va al registro del
+    // servidor; el usuario recibe un mensaje genérico y la referencia.
+    const referencia = registrarError("api/texto-generado", error)
+    return responderError("IA_NO_DISPONIBLE", { referencia })
   }
 }

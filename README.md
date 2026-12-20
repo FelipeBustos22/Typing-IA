@@ -146,6 +146,7 @@ app/
   layout.tsx                  # Layout raíz (Server Component)
   page.tsx                    # Página principal
   globals.css                 # Tokens de diseño y animaciones CSS
+  error.tsx, global-error.tsx # Pantallas de error (sin detalles técnicos)
   reto/page.tsx               # Página del reto diario
   auth/                       # Login con GitHub (Server Actions + callback)
   api/texto-generado/
@@ -156,7 +157,8 @@ componentes/
   MotorTipeo.tsx              # Motor de mecanografía (Client Component)
   SelectorTematica.tsx        # Selector de temáticas + fetch a la API
   RetoDelDia.tsx              # Carga el reto del día y monta el motor
-  Navbar.tsx                  # Barra de navegación y sesión
+  Navbar.tsx                  # Barra de navegación (secciones | cuenta)
+  EnlaceNav.tsx               # Enlace que marca la sección actual
 hooks/
   useMotorTipeo.ts            # Lógica del motor de tipeo
   useEsTactil.ts              # Detección de pantallas táctiles
@@ -165,6 +167,8 @@ lib/
   rate-limit.ts               # Rate limiter en memoria (dos ventanas)
   calculos.ts                 # Funciones puras: WPM (neto y bruto) y precisión
   normalizar.ts               # Limpia el texto de la IA para que sea tecleable
+  errores.ts                  # Respuestas de error de la API y registro con referencia
+  api.ts                      # Cliente de la API: fetch tipado y ErrorAPI
   reto.ts                     # Fecha, número y temática del reto; obtener o crear el del día
   supabase/                   # Clientes de Supabase (sesión y admin) y renovación de sesión
 supabase/

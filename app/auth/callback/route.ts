@@ -22,13 +22,20 @@ export async function GET(request: Request) {
   const base = hostReenviado ? `${protocolo}://${hostReenviado}` : origin
 
   if (codigo) {
-    const supabase = await crearClienteSesion()
-    const { error } = await supabase.auth.exchangeCodeForSession(codigo)
-    if (!error) {
-      return NextResponse.redirect(`${base}/reto`)
+    try {
+      const supabase = await crearClienteSesion()
+      const { error } = await supabase.auth.exchangeCodeForSession(codigo)
+      if (!error) {
+        return NextResponse.redirect(`${base}/reto`)
+      }
+      console.error("[auth/callback] Supabase rechazó el código", error)
+    } catch (error) {
+      // Supabase no respondió (caído, sin red...). Mismo destino que un código inválido.
+      console.error("[auth/callback] no se pudo canjear el código", error)
     }
   }
 
   // Sin código (por ejemplo, el usuario canceló en GitHub) o código inválido.
+  // La página muestra un mensaje genérico; la causa queda en el registro.
   return NextResponse.redirect(`${base}/reto?error=login`)
 }

@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { render, fireEvent, screen, cleanup } from "@testing-library/react"
 import SelectorTematica from "./SelectorTematica"
-import { generarTextoAPI } from "@/lib/api"
+import { ErrorAPI, generarTextoAPI } from "@/lib/api"
 
-// Reemplazamos el cliente de la API: el test verifica la interfaz, no el backend.
-vi.mock("@/lib/api", () => ({
+// Reemplazamos solo la llamada al backend: el test verifica la interfaz, no
+// el servidor. ErrorAPI y aErrorAPI se mantienen reales (importOriginal).
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api")>()),
   generarTextoAPI: vi.fn(),
 }))
 
@@ -56,13 +58,33 @@ describe("SelectorTematica — accesibilidad", () => {
     expect(await screen.findByText("Texto sobre ciencia listo.")).toBeTruthy()
   })
 
-  it("muestra los errores con role='alert'", async () => {
-    vi.mocked(generarTextoAPI).mockRejectedValue(new Error("Ollama no disponible"))
+  it("muestra los errores con role='alert', con su mensaje y referencia", async () => {
+    vi.mocked(generarTextoAPI).mockRejectedValue(
+      new ErrorAPI("la IA no respondió.", "IA_NO_DISPONIBLE", "a1b2c3d4"),
+    )
     render(<SelectorTematica tematicas={TEMATICAS} />)
 
     fireEvent.click(screen.getByRole("button", { name: "historia" }))
 
     const alerta = await screen.findByRole("alert")
-    expect(alerta.textContent).toContain("Ollama no disponible")
+    expect(alerta.textContent).toContain("la IA no respondió.")
+    expect(alerta.textContent).toContain("referencia: a1b2c3d4")
+  })
+})
+
+describe("SelectorTematica — errores inesperados", () => {
+  it("un error que no viene de la API muestra un mensaje genérico, no el técnico", async () => {
+    // Simulamos un bug del cliente. aErrorAPI lo escribe en la consola:
+    // silenciamos esa salida para que no ensucie el resultado del test.
+    const consola = vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.mocked(generarTextoAPI).mockRejectedValue(new TypeError("datos.choices is undefined"))
+    render(<SelectorTematica tematicas={TEMATICAS} />)
+
+    fireEvent.click(screen.getByRole("button", { name: "historia" }))
+
+    const alerta = await screen.findByRole("alert")
+    expect(alerta.textContent).toContain("ocurrió un error inesperado")
+    expect(alerta.textContent).not.toContain("choices")
+    consola.mockRestore()
   })
 })

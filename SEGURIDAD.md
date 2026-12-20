@@ -74,6 +74,19 @@ Si en el futuro se permiten tematicas libres, hay que hacerlo de forma explicita
 | Texto del reto | `GET /api/reto/hoy` exige sesion | Solo cuentas reales de GitHub pueden hacer que la IA genere el texto del dia. |
 | Login con GitHub | Flujo OAuth con PKCE y URLs de redireccion permitidas en `supabase/config.jsonc` | El codigo que devuelve GitHub solo sirve junto con el verificador guardado en la cookie del mismo navegador, y Supabase no redirige a URLs fuera de la lista. |
 | Secretos de la CLI | Contrasena de la BD y credenciales de la OAuth App solo en `.env.local` | `config.jsonc` las referencia con `env(...)`: nunca quedan en el repositorio. |
+| `supabase config push` | Revisar antes `supabase config diff`; `config.jsonc` declara valores pensados para un Supabase local | Un push sin revisar habria desactivado la confirmacion de email y el MFA del proyecto en la nube. Los valores del archivo se igualaron a los remotos. |
+| Claves en la terminal | `supabase projects api-keys` muestra la clave secreta **enmascarada** (`sb_secret_xxxxx····`); la completa solo con `--reveal`, escrita directo al archivo | Copiar la version enmascarada produce el error "Invalid API key". Nunca imprimir la clave completa en pantalla ni en el chat. |
+
+---
+
+### 5. Errores: sin detalles internos hacia el usuario
+
+| Elemento | Medida | Por que importa |
+|---|---|---|
+| Respuestas de error de la API | Mensaje fijo por codigo (`lib/errores.ts`), sin el texto del error original | Mensajes como "Invalid API key", "Groq respondio 401" o un error de PostgreSQL revelan que servicios usamos y que fallo. |
+| Detalle del error | Solo en el log del servidor, con una referencia corta que tambien ve el usuario | Permite investigar un reporte ("referencia a1b2c3d4") sin exponer nada. |
+| Pantallas de error (`error.tsx`, `global-error.tsx`) | Muestran un mensaje generico y el `digest` de Next.js, nunca `error.message` | En produccion Next.js ya oculta el mensaje de los errores del servidor; los del navegador se escriben solo en la consola. |
+| Tiempo maximo de la IA | `AbortSignal.timeout` (30 s) en las llamadas a Groq y Ollama | Un proveedor colgado no deja peticiones abiertas indefinidamente consumiendo recursos del servidor. |
 
 ---
 

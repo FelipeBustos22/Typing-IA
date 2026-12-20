@@ -38,7 +38,14 @@ export async function actualizarSesion(request: NextRequest) {
 
   // La guía de Supabase pide no poner código entre createServerClient y
   // getClaims(): esta llamada es la que renueva el token si hace falta.
-  await supabase.auth.getClaims()
+  try {
+    await supabase.auth.getClaims()
+  } catch (error) {
+    // Este código corre antes de CADA petición, incluido el modo práctica.
+    // Si Supabase no responde, dejamos pasar la petición sin renovar la
+    // sesión: el usuario simplemente aparecerá sin sesión hasta que vuelva.
+    console.error("[proxy] no se pudo renovar la sesión con Supabase", error)
+  }
 
   return respuesta
 }

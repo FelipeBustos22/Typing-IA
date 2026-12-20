@@ -1,4 +1,5 @@
 import { OLLAMA_URL, OLLAMA_MODELO } from "@/lib/env"
+import { IA } from "@/lib/config"
 import type { IProveedorTexto } from "./types"
 
 interface IRespuestaOllama {
@@ -17,6 +18,8 @@ export const ollamaProvider: IProveedorTexto = {
         messages: [{ role: "user", content: prompt }],
         stream: false,
       }),
+      // Mismo límite de espera que Groq (ver IA.tiempoMaximoMs en lib/config.ts).
+      signal: AbortSignal.timeout(IA.tiempoMaximoMs),
     })
 
     if (!respuesta.ok) {

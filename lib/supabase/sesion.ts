@@ -14,6 +14,7 @@
 
 import { createServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
+import { unstable_rethrow } from "next/navigation"
 import type { Database } from "@/types/supabase"
 import type { IUsuarioSesion } from "@/types"
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, supabaseConfigurado } from "@/lib/env"
@@ -49,20 +50,37 @@ export async function crearClienteSesion() {
  * Usa getClaims(), que VERIFICA la firma del token de sesión. Nunca usar
  * getSession() en el servidor para decidir permisos: lee la cookie sin
  * verificarla, y una cookie se puede falsificar.
+ *
+ * Si Supabase no responde, devuelve null (como si no hubiera sesión) en vez de
+ * lanzar el error. La barra de navegación llama a esta función en TODAS las
+ * páginas: sin esto, una caída de Supabase rompería también el modo práctica,
+ * que no necesita Supabase para nada.
  */
 export async function obtenerUsuarioSesion(): Promise<IUsuarioSesion | null> {
   if (!supabaseConfigurado) return null
 
-  const supabase = await crearClienteSesion()
-  const { data } = await supabase.auth.getClaims()
-  const claims = data?.claims
-  if (!claims) return null
+  try {
+    const supabase = await crearClienteSesion()
+    const { data } = await supabase.auth.getClaims()
+    const claims = data?.claims
+    if (!claims) return null
 
-  // GitHub envía estos datos al iniciar sesión; Supabase los guarda en user_metadata.
-  const metadatos = claims.user_metadata ?? {}
-  return {
-    id: claims.sub,
-    usuario: String(metadatos.user_name ?? metadatos.preferred_username ?? "usuario"),
-    avatarUrl: typeof metadatos.avatar_url === "string" ? metadatos.avatar_url : null,
+    // GitHub envía estos datos al iniciar sesión; Supabase los guarda en user_metadata.
+    const metadatos = claims.user_metadata ?? {}
+    return {
+      id: claims.sub,
+      usuario: String(metadatos.user_name ?? metadatos.preferred_username ?? "usuario"),
+      avatarUrl: typeof metadatos.avatar_url === "string" ? metadatos.avatar_url : null,
+    }
+  } catch (error) {
+    // Ojo: Next.js usa errores especiales para funcionar por dentro. Por
+    // ejemplo, cookies() lanza uno para avisar "esta página depende de la
+    // petición, no la generes de antemano en el build". Si nos tragáramos ese
+    // error, Next.js generaría la página una sola vez, sin sesión, para todos.
+    // unstable_rethrow vuelve a lanzar esos errores internos y deja pasar
+    // solo los errores reales.
+    unstable_rethrow(error)
+    console.error("[sesion] no se pudo verificar la sesión con Supabase", error)
+    return null
   }
 }

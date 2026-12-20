@@ -37,14 +37,18 @@ export async function iniciarSesionConGithub() {
   })
 
   if (error || !data.url) {
+    console.error("[auth/login] Supabase no generó la URL de GitHub", error)
     redirect("/reto?error=login")
   }
+  // Ojo: redirect() funciona LANZANDO un error especial que Next.js atrapa.
+  // Por eso nunca va dentro de un try/catch: el catch se lo "tragaría".
   redirect(data.url)
 }
 
 /** Cierra la sesión (borra las cookies) y vuelve al inicio. */
 export async function cerrarSesion() {
   const supabase = await crearClienteSesion()
-  await supabase.auth.signOut()
+  const { error } = await supabase.auth.signOut()
+  if (error) console.error("[auth/logout] Supabase no pudo cerrar la sesión", error)
   redirect("/")
 }

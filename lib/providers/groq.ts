@@ -1,4 +1,5 @@
 import { GROQ_API_KEY, GROQ_URL, GROQ_MODELO } from "@/lib/env"
+import { IA } from "@/lib/config"
 import type { IProveedorTexto } from "./types"
 
 interface IRespuestaGroq {
@@ -21,6 +22,9 @@ export const groqProvider: IProveedorTexto = {
         model: GROQ_MODELO,
         messages: [{ role: "user", content: prompt }],
       }),
+      // Si Groq no responde a tiempo, fetch se cancela y lanza un error
+      // (TimeoutError) que el Route Handler maneja como cualquier otro fallo.
+      signal: AbortSignal.timeout(IA.tiempoMaximoMs),
     })
 
     if (!respuesta.ok) {

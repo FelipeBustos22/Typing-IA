@@ -30,6 +30,15 @@ export const RETO = {
   fechaInicio: "2026-12-19",
 } as const
 
+// ── IA ───────────────────────────────────────────────────────────────────────
+export const IA = {
+  // Tiempo máximo de espera de una respuesta de Groq u Ollama. Sin un límite,
+  // si el proveedor se cuelga la petición queda abierta para siempre y el
+  // usuario ve "cargando..." sin fin. Ollama necesita margen: la primera
+  // petición carga el modelo en memoria.
+  tiempoMaximoMs: 30_000,
+} as const
+
 // ── Rate limiting ────────────────────────────────────────────────────────────
 // Antes hardcodeados en lib/rate-limit.ts como constantes locales.
 export const RATE_LIMIT = {

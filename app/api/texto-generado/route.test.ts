@@ -55,9 +55,24 @@ describe("POST /api/texto-generado", () => {
     expect(generarTexto).not.toHaveBeenCalled()
   })
 
-  it("responde 503 si la IA falla", async () => {
-    vi.mocked(generarTexto).mockRejectedValueOnce(new Error("Ollama no disponible"))
+  it("rechaza con el código DATOS_INVALIDOS", async () => {
+    const respuesta = await POST(crearPeticion(JSON.stringify({})))
+    expect((await respuesta.json()).codigo).toBe("DATOS_INVALIDOS")
+  })
+
+  it("responde 503 si la IA falla, sin mostrar el detalle interno", async () => {
+    const consola = vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.mocked(generarTexto).mockRejectedValueOnce(new Error("Groq respondió con error: 401 Unauthorized"))
+
     const respuesta = await POST(crearPeticion(JSON.stringify({ tematica: "ciencia" })))
+    const datos = await respuesta.json()
+
     expect(respuesta.status).toBe(503)
+    expect(datos.codigo).toBe("IA_NO_DISPONIBLE")
+    expect(datos.error).not.toContain("Groq")
+    expect(datos.error).not.toContain("401")
+    expect(datos.referencia).toMatch(/^[0-9a-f]{8}$/)
+    expect(consola).toHaveBeenCalled()
+    consola.mockRestore()
   })
 })
