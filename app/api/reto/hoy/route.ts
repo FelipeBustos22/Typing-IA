@@ -1,0 +1,37 @@
+// ── GET /api/reto/hoy ─────────────────────────────────────────────────────────
+//
+// Devuelve el texto del reto del día. Solo para usuarios con sesión iniciada:
+// así la IA solo puede ser activada por cuentas reales de GitHub, y en la
+// etapa 2 el texto se podrá revelar justo al iniciar el intento oficial.
+//
+// Es un Route Handler (y no un Server Component) porque la primera petición
+// del día genera el texto con la IA, y la regla 4.1 del proyecto dice que la
+// IA solo se llama desde Route Handlers.
+
+import { NextResponse } from "next/server"
+import { calcularFechaReto, obtenerRetoDelDia } from "@/lib/reto"
+import { crearAlmacenRetos } from "@/lib/supabase/retos"
+import { obtenerUsuarioSesion } from "@/lib/supabase/sesion"
+import { generarTexto } from "@/lib/ollama"
+
+export async function GET() {
+  const usuario = await obtenerUsuarioSesion()
+  if (!usuario) {
+    return NextResponse.json(
+      { error: "Inicia sesión con GitHub para ver el reto de hoy." },
+      { status: 401 },
+    )
+  }
+
+  try {
+    const fecha = calcularFechaReto(new Date())
+    const reto = await obtenerRetoDelDia(fecha, crearAlmacenRetos(), generarTexto)
+    return NextResponse.json(reto)
+  } catch (error) {
+    const mensaje = error instanceof Error ? error.message : "Error desconocido"
+    return NextResponse.json(
+      { error: `No se pudo obtener el reto de hoy. Detalle: ${mensaje}` },
+      { status: 503 },
+    )
+  }
+}

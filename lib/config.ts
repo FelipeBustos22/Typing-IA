@@ -21,6 +21,15 @@ export const TEMATICAS = [
 
 export type Tematica = (typeof TEMATICAS)[number]
 
+// ── Reto diario ──────────────────────────────────────────────────────────────
+export const RETO = {
+  // "El día" del reto cambia a medianoche de esta zona horaria, igual para
+  // todos los jugadores (hay un solo ranking, así que necesita un solo reloj).
+  zonaHoraria: "America/Santiago",
+  // Fecha del reto #1. El número de cada reto se calcula a partir de aquí.
+  fechaInicio: "2026-12-19",
+} as const
+
 // ── Rate limiting ────────────────────────────────────────────────────────────
 // Antes hardcodeados en lib/rate-limit.ts como constantes locales.
 export const RATE_LIMIT = {

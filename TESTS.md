@@ -69,7 +69,31 @@ componentes/
 app/api/texto-generado/
   route.ts
   route.test.ts
+app/api/reto/hoy/
+  route.ts
+  route.test.ts
+app/auth/callback/
+  route.ts
+  route.test.ts
+lib/
+  reto.ts
+  reto.test.ts
 ```
+
+### `lib/reto.test.ts`
+
+- **`calcularFechaReto`** — fecha del reto en hora de Chile: antes y después de medianoche, y con horario de invierno (UTC-4).
+- **`calcularNumeroReto`** y **`calcularTematicaReto`** — numeración desde el día de inicio (cruzando mes y año) y rotación de temáticas.
+- **`formatearFechaReto`** — fecha legible en español sin correrse de día.
+- **`obtenerRetoDelDia`** — con un almacén falso en memoria (inyección de dependencias, sin Supabase): reto existente sin llamar a la IA, reto nuevo generado y guardado, **carrera** entre dos visitas (gana el texto que guardó la base de datos) y fallo de la IA sin guardar nada.
+
+### `app/api/reto/hoy/route.test.ts`
+
+Con la sesión, el almacén y la IA reemplazados por `vi.mock`: sin sesión responde 401 sin tocar la base de datos ni la IA; con sesión devuelve el reto; si algo falla responde 503.
+
+### `app/auth/callback/route.test.ts`
+
+Callback del login: código válido → redirige a `/reto`; código inválido o usuario que cancela en GitHub → `/reto?error=login`; detrás de un proxy usa el host y el protocolo de `x-forwarded-*` (sin forzar `https` en local).
 
 ### `lib/calculos.test.ts`
 

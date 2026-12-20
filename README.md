@@ -92,6 +92,39 @@ Abre [http://localhost:3000](http://localhost:3000) en tu navegador.
 
 ---
 
+## Reto diario (Supabase + login con GitHub)
+
+La página `/reto` ofrece un texto por día, el mismo para todos, generado por la IA la primera vez que alguien lo pide. Para jugarlo hay que entrar con GitHub. El modo práctica (`/`) funciona sin nada de esto.
+
+Configuración (una sola vez), con la [CLI de Supabase](https://supabase.com/docs/guides/cli) instalada:
+
+```bash
+# 1. Iniciar sesión en la CLI y vincular el repo a tu proyecto de Supabase
+supabase login
+supabase link --project-ref <ref-de-tu-proyecto>
+
+# 2. Crear las tablas (aplica supabase/migrations/ a la base de datos remota)
+supabase db push --remote
+```
+
+3. Copia en `.env.local` las variables de la sección *Supabase* de `.env.example`. La URL y las claves están en `supabase projects api-keys --remote=<ref>` o en el panel del proyecto.
+4. Crea una **OAuth App** en GitHub (*Settings → Developer settings → OAuth Apps*):
+   - *Homepage URL*: `http://localhost:3000`
+   - *Authorization callback URL*: `https://<ref-de-tu-proyecto>.supabase.co/auth/v1/callback`
+5. Pega su *Client ID* y *Client Secret* en `.env.local` (`SUPABASE_AUTH_EXTERNAL_GITHUB_*`) y envía la configuración de autenticación a Supabase:
+   ```bash
+   supabase config push --remote
+   ```
+   La CLI lee las variables del entorno de la terminal: expórtalas antes de ejecutar el comando.
+
+Si cambias el esquema, crea una migración nueva (`supabase migration new <nombre>`), aplícala con `supabase db push --remote` y regenera los tipos:
+
+```bash
+supabase gen types typescript --remote --schema public > types/supabase.ts
+```
+
+---
+
 ## Stack tecnológico
 
 | Tecnología | Rol |
@@ -102,6 +135,7 @@ Abre [http://localhost:3000](http://localhost:3000) en tu navegador.
 | **Tailwind CSS v4** | Estilos utilitarios con tokens de diseño personalizados |
 | **Ollama** | Modelo de IA local para desarrollo |
 | **Groq** | API de inferencia en la nube para producción |
+| **Supabase** | PostgreSQL y login con GitHub para el reto diario |
 
 ---
 
@@ -112,19 +146,34 @@ app/
   layout.tsx                  # Layout raíz (Server Component)
   page.tsx                    # Página principal
   globals.css                 # Tokens de diseño y animaciones CSS
+  reto/page.tsx               # Página del reto diario
+  auth/                       # Login con GitHub (Server Actions + callback)
   api/texto-generado/
     route.ts                  # Endpoint POST — orquesta IA y rate limiting
+  api/reto/hoy/
+    route.ts                  # Endpoint GET — texto del día (requiere sesión)
 componentes/
   MotorTipeo.tsx              # Motor de mecanografía (Client Component)
   SelectorTematica.tsx        # Selector de temáticas + fetch a la API
-  Navbar.tsx                  # Barra de navegación
+  RetoDelDia.tsx              # Carga el reto del día y monta el motor
+  Navbar.tsx                  # Barra de navegación y sesión
+hooks/
+  useMotorTipeo.ts            # Lógica del motor de tipeo
+  useEsTactil.ts              # Detección de pantallas táctiles
 lib/
   ollama.ts                   # Lógica de comunicación con Ollama y Groq
   rate-limit.ts               # Rate limiter en memoria (dos ventanas)
   calculos.ts                 # Funciones puras: WPM (neto y bruto) y precisión
   normalizar.ts               # Limpia el texto de la IA para que sea tecleable
+  reto.ts                     # Fecha, número y temática del reto; obtener o crear el del día
+  supabase/                   # Clientes de Supabase (sesión y admin) y renovación de sesión
+supabase/
+  config.jsonc                # Configuración de la CLI (URLs de login, proveedor GitHub)
+  migrations/                 # Esquema de la base de datos en SQL
 types/
   index.ts                    # Interfaces TypeScript compartidas
+  supabase.ts                 # Tipos generados desde el esquema de la base de datos
+proxy.ts                      # Proxy de Next.js 16: renueva la sesión en cada petición
 ```
 
 ---

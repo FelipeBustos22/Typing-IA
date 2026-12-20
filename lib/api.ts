@@ -8,7 +8,7 @@
 // - Fácil de mockear en tests
 // - Agregar nuevos endpoints solo requiere una nueva función aquí
 
-import type { ITextoGenerado } from "@/types"
+import type { IReto, ITextoGenerado } from "@/types"
 
 /**
  * Pide al backend que genere un texto sobre la temática indicada.
@@ -20,6 +20,21 @@ export async function generarTextoAPI(tematica: string): Promise<ITextoGenerado>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ tematica }),
   })
+
+  if (!respuesta.ok) {
+    const datos = await respuesta.json()
+    throw new Error(datos.error ?? `Error ${respuesta.status}`)
+  }
+
+  return respuesta.json()
+}
+
+/**
+ * Pide el reto del día (requiere sesión iniciada: el navegador envía las
+ * cookies de sesión automáticamente porque la petición es al mismo dominio).
+ */
+export async function obtenerRetoHoyAPI(): Promise<IReto> {
+  const respuesta = await fetch("/api/reto/hoy")
 
   if (!respuesta.ok) {
     const datos = await respuesta.json()

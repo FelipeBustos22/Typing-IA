@@ -63,6 +63,20 @@ Si en el futuro se permiten tematicas libres, hay que hacerlo de forma explicita
 
 ---
 
+### 4. Supabase: claves, RLS y sesiones (reto diario)
+
+| Elemento | Medida | Por que importa |
+|---|---|---|
+| Clave publicable (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) | Publica por diseno; solo se usa en el servidor para el login | Aunque alguien la copie, no sirve para leer ni escribir datos (ver RLS). |
+| Clave secreta (`SUPABASE_SECRET_KEY`) | Solo en `lib/supabase/admin.ts`, sin prefijo `NEXT_PUBLIC_` | Salta RLS. Sin el prefijo, Next.js nunca la incluye en el JavaScript del navegador. |
+| RLS (Row Level Security) | Activado en todas las tablas, **sin politicas**, y `revoke all` a `anon` y `authenticated` | Nadie puede consultar la base de datos directamente con la API de Supabase: todo pasa por nuestros Route Handlers. |
+| Identidad del usuario | `getClaims()` (verifica la firma del token), nunca `getSession()` en el servidor | `getSession()` lee la cookie sin verificarla, y una cookie se puede falsificar. |
+| Texto del reto | `GET /api/reto/hoy` exige sesion | Solo cuentas reales de GitHub pueden hacer que la IA genere el texto del dia. |
+| Login con GitHub | Flujo OAuth con PKCE y URLs de redireccion permitidas en `supabase/config.jsonc` | El codigo que devuelve GitHub solo sirve junto con el verificador guardado en la cookie del mismo navegador, y Supabase no redirige a URLs fuera de la lista. |
+| Secretos de la CLI | Contrasena de la BD y credenciales de la OAuth App solo en `.env.local` | `config.jsonc` las referencia con `env(...)`: nunca quedan en el repositorio. |
+
+---
+
 ## Buenas practicas para el dia a dia
 
 ### Al instalar dependencias nuevas
