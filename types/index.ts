@@ -51,6 +51,25 @@ export interface IFilaRanking {
     esTuyo: boolean
 }
 
+// Un "fantasma": la repetición de un intento oficial, para correr contra él.
+// Las pulsaciones se reproducen en el navegador al mismo ritmo en que se
+// escribieron.
+export interface IFantasma {
+    usuario: string
+    avatarUrl: string | null
+    wpm: number
+    precision: number
+    pulsaciones: { t: number; tecla: string }[]
+}
+
+// Los fantasmas disponibles en la práctica del reto de hoy.
+// lider es null si no hay nadie en el ranking o si el #1 eres tú (en ese caso
+// tu fantasma ya es el del líder).
+export interface IFantasmasDelDia {
+    tuyo: IFantasma | null
+    lider: IFantasma | null
+}
+
 // Usuario con sesión iniciada (datos públicos de su cuenta de GitHub).
 export interface IUsuarioSesion {
     id: string
@@ -69,6 +88,7 @@ export type CodigoError =
     | "LIMITE_DIA"
     | "IA_NO_DISPONIBLE"
     | "RETO_NO_DISPONIBLE"
+    | "INTENTO_PENDIENTE"
 
 // Forma de TODA respuesta de error de nuestra API.
 export interface IRespuestaError {

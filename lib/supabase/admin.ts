@@ -1,6 +1,6 @@
 // ── Cliente de Supabase con la clave secreta ─────────────────────────────────
 //
-// Se usa para LEER Y ESCRIBIR DATOS (retos, y en la etapa 2, intentos).
+// Se usa para LEER Y ESCRIBIR DATOS (retos e intentos).
 // La clave secreta salta las reglas RLS, por eso:
 //   - Solo se importa desde código de servidor (Route Handlers).
 //   - La variable SUPABASE_SECRET_KEY no tiene prefijo NEXT_PUBLIC_, así que

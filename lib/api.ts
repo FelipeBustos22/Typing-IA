@@ -9,7 +9,7 @@
 // - Agregar nuevos endpoints solo requiere una nueva función aquí
 
 import type { IPulsacion } from "@/lib/motor"
-import type { CodigoError, EstadoIntento, IRespuestaError, IRetoHoy, ITextoGenerado } from "@/types"
+import type { CodigoError, EstadoIntento, IFantasmasDelDia, IRespuestaError, IRetoHoy, ITextoGenerado } from "@/types"
 
 // ── Errores ───────────────────────────────────────────────────────────────────
 
@@ -116,4 +116,9 @@ export function enviarResultadoAPI(fecha: string, pulsaciones: IPulsacion[]): Pr
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ fecha, pulsaciones }),
   })
+}
+
+/** Pide los fantasmas del reto de hoy (solo si ya terminaste tu intento oficial). */
+export function obtenerFantasmasAPI(): Promise<IFantasmasDelDia> {
+  return pedirJSON<IFantasmasDelDia>("/api/reto/fantasmas")
 }

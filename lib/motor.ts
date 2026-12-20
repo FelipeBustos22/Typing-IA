@@ -108,8 +108,8 @@ export function calcularMetricas(estado: IEstadoMotor, segundos: number): IMetri
 // ── Registro de pulsaciones ───────────────────────────────────────────────────
 //
 // Durante un intento oficial el navegador anota cada acción con su momento.
-// Ese registro es lo que se envía al servidor (y, en la etapa 3, lo que se
-// reproducirá como "fantasma").
+// Ese registro es lo que se envía al servidor, y lo que después se reproduce
+// como "fantasma" en la práctica (lib/fantasma.ts).
 //
 // tecla: el carácter escrito, o una de estas dos palabras para las
 // correcciones. Un carácter del texto siempre es UNA letra, así que nunca se

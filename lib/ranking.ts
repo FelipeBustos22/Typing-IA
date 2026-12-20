@@ -35,16 +35,21 @@ export function compararIntentos(a: IIntentoRanking, b: IIntentoRanking): number
   return Date.parse(a.terminadoEn) - Date.parse(b.terminadoEn)
 }
 
-/**
- * Filtra, ordena y numera los intentos.
- * @param usuarioActualId para marcar la fila del jugador que mira (null sin sesión)
- */
-export function armarRanking(intentos: IIntentoRanking[], usuarioActualId: string | null): IFilaRanking[] {
+/** Los intentos que entran al ranking, del #1 al último. */
+export function ordenarRanking(intentos: IIntentoRanking[]): IIntentoRanking[] {
   return intentos
     // filter devuelve un array NUEVO; por eso el sort() de abajo (que ordena
     // "en el lugar") no modifica el array que nos pasaron.
     .filter(intento => entraAlRanking(intento.precision))
     .sort(compararIntentos)
+}
+
+/**
+ * Filtra, ordena y numera los intentos.
+ * @param usuarioActualId para marcar la fila del jugador que mira (null sin sesión)
+ */
+export function armarRanking(intentos: IIntentoRanking[], usuarioActualId: string | null): IFilaRanking[] {
+  return ordenarRanking(intentos)
     .map((intento, indice) => ({
       puesto: indice + 1,
       usuario: intento.usuario,

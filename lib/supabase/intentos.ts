@@ -3,6 +3,7 @@
 // public.intentos. SOLO servidor (usa la clave secreta).
 
 import type { IAlmacenIntentos, IIntentoGuardado } from "@/lib/intentos"
+import type { IPulsacion } from "@/lib/motor"
 import { crearClienteAdmin } from "@/lib/supabase/admin"
 
 export function crearAlmacenIntentos(): IAlmacenIntentos {
@@ -92,5 +93,34 @@ export function crearAlmacenIntentos(): IAlmacenIntentos {
         terminadoEn: fila.terminado_en ?? "",
       }))
     },
+
+    async obtenerPulsaciones(usuarioId, fecha) {
+      const { data, error } = await supabase
+        .from("intentos")
+        .select("pulsaciones")
+        .eq("usuario_id", usuarioId)
+        .eq("fecha", fecha)
+        .maybeSingle()
+
+      if (error) throw new Error(`No se pudo leer el registro: ${error.message}`)
+      return aPulsaciones(data?.pulsaciones)
+    },
   }
+}
+
+/**
+ * La columna pulsaciones es jsonb: para TypeScript puede ser cualquier JSON.
+ * Se validó con Zod al guardarla, pero comprobamos la forma otra vez al
+ * leerla para no entregar al navegador algo que el motor no entienda.
+ */
+function aPulsaciones(valor: unknown): IPulsacion[] | null {
+  if (!Array.isArray(valor)) return null
+  const pulsaciones: IPulsacion[] = []
+  for (const p of valor) {
+    if (typeof p !== "object" || p === null) return null
+    const { t, tecla } = p as Record<string, unknown>
+    if (typeof t !== "number" || typeof tecla !== "string") return null
+    pulsaciones.push({ t, tecla })
+  }
+  return pulsaciones
 }

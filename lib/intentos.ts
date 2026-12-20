@@ -15,9 +15,9 @@
 
 import { RETO } from "@/lib/config"
 import type { IPulsacion, IResultadosFinales } from "@/lib/motor"
-import { armarRanking, type IIntentoRanking } from "@/lib/ranking"
+import { armarRanking, ordenarRanking, type IIntentoRanking } from "@/lib/ranking"
 import { verificarIntento } from "@/lib/verificacion"
-import type { EstadoIntento, IReto } from "@/types"
+import type { EstadoIntento, IFantasma, IFantasmasDelDia, IReto } from "@/types"
 
 // ── Contrato del almacén ─────────────────────────────────────────────────────
 
@@ -48,6 +48,8 @@ export interface IAlmacenIntentos {
   finalizar(usuarioId: string, fecha: string, datos: IFinalizacion): Promise<void>
   /** Intentos completados del día, con los datos públicos de cada jugador. */
   listarCompletados(fecha: string): Promise<IIntentoRanking[]>
+  /** Registro de pulsaciones de un intento (null si no tiene). */
+  obtenerPulsaciones(usuarioId: string, fecha: string): Promise<IPulsacion[] | null>
 }
 
 // ── Funciones ────────────────────────────────────────────────────────────────
@@ -141,4 +143,45 @@ export async function finalizarIntento(
   }
 
   return consultarIntento(usuarioId, reto, almacen, ahora)
+}
+
+/**
+ * Fantasmas para la práctica del reto: tu intento oficial y el del #1 del día.
+ *
+ * Devuelve null si todavía no terminaste tu intento oficial:
+ * - sin empezar: el fantasma te mostraría el texto antes de tiempo;
+ * - en curso: podrías usar el ritmo del #1 como guía en tu intento oficial.
+ * Un intento vencido o rechazado sí cuenta como terminado.
+ */
+export async function obtenerFantasmas(
+  usuarioId: string,
+  reto: IReto,
+  almacen: IAlmacenIntentos,
+  ahora: Date,
+): Promise<IFantasmasDelDia | null> {
+  const intento = await almacen.buscar(usuarioId, reto.fecha)
+  if (!intento) return null
+  if (intento.estado === "en_curso") {
+    const msTranscurridos = ahora.getTime() - Date.parse(intento.iniciadoEn)
+    if (msTranscurridos <= RETO.tiempoMaximoIntentoMs) return null
+  }
+
+  const completados = await almacen.listarCompletados(reto.fecha)
+  // Tu fantasma existe aunque no hayas entrado al ranking (precisión baja).
+  const propio = completados.find(i => i.usuarioId === usuarioId)
+  const lider = ordenarRanking(completados)[0]
+
+  async function aFantasma(i: IIntentoRanking): Promise<IFantasma | null> {
+    const pulsaciones = await almacen.obtenerPulsaciones(i.usuarioId, reto.fecha)
+    if (!pulsaciones?.length) return null
+    return { usuario: i.usuario, avatarUrl: i.avatarUrl, wpm: i.wpm, precision: i.precision, pulsaciones }
+  }
+
+  // Promise.all pide los dos registros a la vez, en vez de uno después del otro.
+  const [tuyo, delLider] = await Promise.all([
+    propio ? aFantasma(propio) : null,
+    // Si el #1 eres tú, tu fantasma ya es el del líder: no lo repetimos.
+    lider && lider.usuarioId !== usuarioId ? aFantasma(lider) : null,
+  ])
+  return { tuyo, lider: delLider }
 }

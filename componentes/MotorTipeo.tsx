@@ -7,7 +7,10 @@
 
 import { useId } from "react"
 import PanelResultados from "@/componentes/PanelResultados"
+import ComparacionFantasma, { describirCarrera } from "@/componentes/ComparacionFantasma"
 import { useMotorTipeo } from "@/hooks/useMotorTipeo"
+import { useFantasma } from "@/hooks/useFantasma"
+import { diferenciaConFantasma, type IRecorridoFantasma } from "@/lib/fantasma"
 import type { IPulsacion } from "@/lib/motor"
 
 // ─── Props ────────────────────────────────────────────────────────────────────
@@ -24,6 +27,8 @@ interface IMotorTipeoProps {
    * muestra el panel de resultados calculado en el navegador.
    */
   oficial?: boolean
+  /** Un intento anterior para correr contra él (práctica del reto). */
+  fantasma?: { nombre: string; recorrido: IRecorridoFantasma }
 }
 
 // ─── Componente ───────────────────────────────────────────────────────────────
@@ -34,6 +39,7 @@ export default function MotorTipeo({
   onReintentar,
   onTerminar,
   oficial = false,
+  fantasma,
 }: IMotorTipeoProps) {
   const {
     estadosCaracteres,
@@ -51,6 +57,12 @@ export default function MotorTipeo({
     handleCompositionEnd,
     handleTapConHint,
   } = useMotorTipeo({ textoObjetivo, onIniciar, onReintentar, onTerminar })
+
+  // Posición del fantasma (null si no hay). Tu posición: posicionCursor, que
+  // vale -1 al terminar (no queda ninguna letra pendiente).
+  const posicionFantasma = useFantasma(fantasma?.recorrido ?? null, faseJuego)
+  const tuPosicion = posicionCursor === -1 ? textoObjetivo.length : posicionCursor
+  const ventaja = posicionFantasma === null ? null : tuPosicion - posicionFantasma
 
   // useId genera un id único y estable para conectar elementos con atributos
   // ARIA (aquí, el input con su descripción). ¿Por qué no escribir un id fijo
@@ -111,6 +123,10 @@ export default function MotorTipeo({
           ? `Texto terminado. ${resultadosFinales.wpm} palabras por minuto, `
             + `precisión ${resultadosFinales.precision}%, `
             + `tiempo ${resultadosFinales.tiempo} segundos.`
+            + (fantasma
+              ? ` ${fantasma.nombre}: ${fantasma.recorrido.resultados.wpm} palabras por minuto. `
+                + `${describirCarrera(fantasma.nombre, diferenciaConFantasma(resultadosFinales.tiempo, fantasma.recorrido))}.`
+              : "")
             + (onReintentar && !esTactil ? " Presiona Tab para un texto nuevo." : "")
           : ""}
       </p>
@@ -176,6 +192,15 @@ export default function MotorTipeo({
               }%`,
             }}
           />
+          {/* Marca del fantasma sobre la barra */}
+          {posicionFantasma !== null && (
+            <div
+              className="absolute top-0 h-full w-1 bg-fantasma"
+              // calc(): al 100 % la marca (4 px de ancho) quedaría fuera de la
+              // barra; la corremos a la izquierda en proporción para que se vea.
+              style={{ left: `calc(${(posicionFantasma / textoObjetivo.length) * 100}% - ${(posicionFantasma / textoObjetivo.length) * 4}px)` }}
+            />
+          )}
         </div>
 
         {/* Caracteres del texto */}
@@ -183,12 +208,15 @@ export default function MotorTipeo({
           {textoObjetivo.split("").map((caracter, indice) => {
             const estado = estadosCaracteres[indice]
             const esCursor = indice === posicionCursor
+            const esFantasma = indice === posicionFantasma
 
             return (
               <span
                 key={indice}
                 data-estado={estado}
+                data-fantasma={esFantasma || undefined}
                 className={[
+                  esFantasma && "cursor-fantasma",
                   "transition-colors duration-100",
                   estado === "correcto" && "text-brillante",
                   estado === "error"    && "text-error bg-error/10 rounded-xs",
@@ -219,6 +247,12 @@ export default function MotorTipeo({
           <span className="inline-block w-2.5 h-2.5 rounded-full bg-acento opacity-60" />
           cursor
         </span>
+        {fantasma && (
+          <span className="flex items-center gap-2">
+            <span className="inline-block w-2.5 h-2.5 rounded-full bg-fantasma opacity-60" />
+            fantasma
+          </span>
+        )}
       </div>
 
       {/* ── Indicadores de fase ────────────────────────────────────────────── */}
@@ -238,12 +272,26 @@ export default function MotorTipeo({
           <span className="text-brillante/70 tabular-nums">
             {metricasEnVivo.precision}% <span className="text-xs text-opaco">precisión</span>
           </span>
+          {/* Cuántas letras le llevas (o te lleva) el fantasma. */}
+          {fantasma && ventaja !== null && (
+            <span className="text-fantasma tabular-nums">
+              {ventaja > 0 ? "+" : ""}{ventaja} <span className="text-xs text-opaco">vs {fantasma.nombre}</span>
+            </span>
+          )}
         </div>
       )}
 
       {/* ── Resultados finales ─────────────────────────────────────────────── */}
       {faseJuego === "terminado" && resultadosFinales && !oficial && (
         <PanelResultados titulo="resultados" resultados={resultadosFinales}>
+          {fantasma && (
+            <ComparacionFantasma
+              nombre={fantasma.nombre}
+              tuyos={resultadosFinales}
+              delFantasma={fantasma.recorrido.resultados}
+              diferenciaTiempo={diferenciaConFantasma(resultadosFinales.tiempo, fantasma.recorrido)}
+            />
+          )}
           {onReintentar && (
             <div className="mt-5 flex flex-col items-center gap-2">
               <button

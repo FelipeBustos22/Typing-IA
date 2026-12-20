@@ -96,9 +96,13 @@ lib/
   intentos.ts
   intentos.test.ts
   pruebas/almacenes.ts  ← ayudas para tests (almacén falso, escribir un texto)
+  fantasma.ts
+  fantasma.test.ts
 app/api/reto/intento/
   route.test.ts
   resultado/route.test.ts
+app/api/reto/fantasmas/
+  route.test.ts
 ```
 
 ### Intento oficial y ranking (reto diario)
@@ -109,7 +113,10 @@ app/api/reto/intento/
 - **`lib/intentos.test.ts`** — con un almacén falso: comenzar no reinicia el reloj, un intento viejo queda "vencido", finalizar guarda completado o rechazado, un segundo envío no reemplaza al primero y el resultado trae tu puesto.
 - **`app/api/reto/intento/route.test.ts`** — sin sesión 401 sin tocar la base de datos; comenzar guarda la hora del servidor y entrega el texto; un segundo POST no reinicia el reloj (reloj falso con `vi.setSystemTime`).
 - **`app/api/reto/intento/resultado/route.test.ts`** — el resultado se calcula con el tiempo del servidor; cifras inventadas en el cuerpo se ignoran; registro incompleto → rechazado; cuerpos inválidos (no JSON, vacío, tiempo negativo, "tecla" de varias letras, fecha mal escrita) → 400 sin tocar el intento.
-- **`componentes/RetoDelDia.test.tsx`** — aviso con las reglas sin mostrar el texto; el texto se pide recién al terminar la cuenta regresiva 3-2-1; al terminar se envía el registro (no un resultado) y se muestra el puesto; intento completado → resultado y práctica que no cuenta; si falla el envío, "reenviar" manda el mismo registro.
+- **`lib/fantasma.test.ts`** — el recorrido de un fantasma cuenta el tiempo desde su primera tecla, sigue las reglas del motor (borrados incluidos) calcula sus cifras (wpm, bruto, precisión) desde su primera tecla, igual que tu práctica, y la búsqueda de su posición funciona antes, entre y después de sus pulsaciones.
+- **`lib/intentos.test.ts` (`obtenerFantasmas`)** — sin empezar o con el intento en curso no hay fantasmas; con el intento vencido sí; el líder respeta la precisión mínima del ranking; tu fantasma existe aunque no hayas entrado al ranking.
+- **`app/api/reto/fantasmas/route.test.ts`** — 401 sin sesión; 403 (`INTENTO_PENDIENTE`) sin haber jugado, sin revelar el texto; entrega tu fantasma y el del #1, y no repite el fantasma si el #1 eres tú.
+- **`componentes/RetoDelDia.test.tsx`** — aviso con las reglas sin mostrar el texto; el texto se pide recién al terminar la cuenta regresiva 3-2-1; al terminar se envía el registro (no un resultado) y se muestra el puesto; intento completado → resultado y práctica que no cuenta; si falla el envío, "reenviar" manda el mismo registro; en la práctica ofrece los fantasmas (el #1 elegido por defecto) y si no cargan deja practicar igual.
 
 ### `lib/reto.test.ts`
 
@@ -148,7 +155,7 @@ Funciones puras de cálculo:
 
 ### `componentes/MotorTipeo.test.tsx`
 
-Test de componente con `@testing-library/react`: renderiza el motor en jsdom y simula teclas con `fireEvent`. Cubre Backspace, Ctrl/Option+Backspace, Backspace durante una composición (tilde pendiente) y el panel de resultados (WPM neto, WPM bruto y precisión con errores corregidos). `ContadorAnimado` se reemplaza con `vi.mock` para leer los números finales sin esperar la animación.
+Test de componente con `@testing-library/react`: renderiza el motor en jsdom y simula teclas con `fireEvent`. Cubre Backspace, Ctrl/Option+Backspace, Backspace durante una composición (tilde pendiente) y el panel de resultados (WPM neto, WPM bruto y precisión con errores corregidos). `ContadorAnimado` se reemplaza con `vi.mock` para leer los números finales sin esperar la animación. El test del fantasma usa un reloj falso (`requestAnimationFrame`, `performance`, `Date` y `setInterval`): el fantasma espera tu primera tecla, avanza a su ritmo, se detiene cuando terminas y la tabla compara wpm, bruto, precisión y tiempo con la diferencia de cada uno, y dice por cuánto le ganaste.
 
 También cubre accesibilidad: el input describe el texto completo (`aria-describedby`), la versión letra por letra está oculta con `aria-hidden`, los resultados se anuncian en una región viva (`role="status"`) y Shift+Tab no reinicia la partida.
 

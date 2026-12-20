@@ -27,6 +27,7 @@ const ESTADO_HTTP: Record<CodigoError, number> = {
   LIMITE_DIA: 429,
   IA_NO_DISPONIBLE: 503,    // servicio no disponible: el problema es temporal
   RETO_NO_DISPONIBLE: 503,
+  INTENTO_PENDIENTE: 403,   // con sesión, pero aún no puede ver esto
 }
 
 // Mensajes para el usuario: qué pasó, en palabras simples, y qué puede hacer.
@@ -38,6 +39,7 @@ const MENSAJES: Record<CodigoError, string> = {
   LIMITE_DIA: "llegaste al límite de textos por hoy. vuelve mañana.",
   IA_NO_DISPONIBLE: "la IA no respondió o no está disponible. intenta de nuevo en unos segundos.",
   RETO_NO_DISPONIBLE: "hubo un problema al preparar el texto del día. intenta de nuevo en unos segundos.",
+  INTENTO_PENDIENTE: "termina tu intento oficial de hoy para correr contra los fantasmas.",
 }
 
 interface IOpcionesRespuestaError {

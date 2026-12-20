@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { comenzarIntento, consultarIntento, finalizarIntento } from "./intentos"
+import { comenzarIntento, consultarIntento, finalizarIntento, obtenerFantasmas } from "./intentos"
 import { crearAlmacenIntentosFalso as crearAlmacenFalso, escribirTexto as escribir } from "./pruebas/almacenes"
 import type { IReto } from "@/types"
 
@@ -102,5 +102,55 @@ describe("finalizarIntento", () => {
 
     const caro = await consultarIntento("caro", RETO_HOY, almacen, despues(20))
     expect(caro.estado === "completado" && caro.resultado).toMatchObject({ puesto: null, precision: 0 })
+  })
+})
+
+describe("obtenerFantasmas", () => {
+  /** Juega el intento oficial completo en `segundos`. */
+  async function jugar(almacen: ReturnType<typeof crearAlmacenFalso>["almacen"], usuario: string, texto: string, segundos: number) {
+    await comenzarIntento(usuario, RETO_HOY, almacen, INICIO)
+    await finalizarIntento(usuario, RETO_HOY, escribir(texto), almacen, despues(segundos))
+  }
+
+  it("sin empezar o con el intento en curso no hay fantasmas", async () => {
+    const { almacen } = crearAlmacenFalso()
+    expect(await obtenerFantasmas("ana", RETO_HOY, almacen, INICIO)).toBeNull()
+
+    await comenzarIntento("ana", RETO_HOY, almacen, INICIO)
+    expect(await obtenerFantasmas("ana", RETO_HOY, almacen, despues(30))).toBeNull()
+  })
+
+  it("con el intento vencido sí (ya vio el texto), aunque no tenga fantasma propio", async () => {
+    const { almacen } = crearAlmacenFalso()
+    await jugar(almacen, "beto", "hola mundo", 6)
+    await comenzarIntento("ana", RETO_HOY, almacen, INICIO)
+
+    const fantasmas = await obtenerFantasmas("ana", RETO_HOY, almacen, despues(11 * 60))
+
+    expect(fantasmas?.tuyo).toBeNull()
+    expect(fantasmas?.lider).toMatchObject({ usuario: "beto", wpm: 20 })
+  })
+
+  it("el líder es el #1 del ranking: la precisión mínima también cuenta", async () => {
+    const { almacen } = crearAlmacenFalso()
+    await jugar(almacen, "caro", "xxxxxxxxxx", 5)   // más rápida, pero 0 % de precisión
+    await jugar(almacen, "beto", "hola mundo", 6)
+    await jugar(almacen, "ana", "hola mundo", 12)
+
+    const fantasmas = await obtenerFantasmas("ana", RETO_HOY, almacen, despues(20))
+
+    expect(fantasmas?.lider?.usuario).toBe("beto")
+    expect(fantasmas?.tuyo).toMatchObject({ usuario: "ana", wpm: 10 })
+    expect(fantasmas?.tuyo?.pulsaciones).toEqual(escribir("hola mundo"))
+  })
+
+  it("tu fantasma existe aunque no hayas entrado al ranking", async () => {
+    const { almacen } = crearAlmacenFalso()
+    await jugar(almacen, "caro", "xxxxxxxxxx", 5)
+
+    const fantasmas = await obtenerFantasmas("caro", RETO_HOY, almacen, despues(20))
+
+    expect(fantasmas?.tuyo).toMatchObject({ usuario: "caro", precision: 0 })
+    expect(fantasmas?.lider).toBeNull()  // nadie entró al ranking
   })
 })

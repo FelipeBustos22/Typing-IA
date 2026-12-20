@@ -14,7 +14,7 @@ export function escribirTexto(texto: string): IPulsacion[] {
 
 /** Almacén de intentos en memoria, con el mismo comportamiento que el de Supabase. */
 export function crearAlmacenIntentosFalso() {
-  const filas = new Map<string, IIntentoGuardado & { terminadoEn?: string }>()
+  const filas = new Map<string, IIntentoGuardado & { terminadoEn?: string; pulsaciones?: IPulsacion[] }>()
   const clave = (usuarioId: string, fecha: string) => `${usuarioId}|${fecha}`
 
   const almacen: IAlmacenIntentos = {
@@ -39,7 +39,11 @@ export function crearAlmacenIntentosFalso() {
         tiempoMs: datos.tiempoMs,
         motivoRechazo: datos.motivoRechazo,
         terminadoEn: datos.terminadoEn,
+        pulsaciones: datos.pulsaciones,
       })
+    },
+    async obtenerPulsaciones(usuarioId, fecha) {
+      return filas.get(clave(usuarioId, fecha))?.pulsaciones ?? null
     },
     async listarCompletados(fecha) {
       return [...filas.entries()]

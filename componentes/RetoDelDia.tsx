@@ -5,7 +5,8 @@
 //
 //   aviso → cuenta regresiva → intento oficial → verificando → resultado
 //                                                              ↓
-//                                                   práctica (no cuenta)
+//                                                   práctica (no cuenta),
+//                                                   con o sin fantasma
 //
 // El estado del intento lo decide SIEMPRE el servidor (EstadoIntento): este
 // componente solo lo muestra y avisa cuando el jugador hace algo. Así, si
@@ -22,6 +23,7 @@ import MotorTipeo from "@/componentes/MotorTipeo"
 import AvisoIntentoOficial from "@/componentes/AvisoIntentoOficial"
 import CuentaRegresiva from "@/componentes/CuentaRegresiva"
 import ResultadoOficial from "@/componentes/ResultadoOficial"
+import PracticaReto from "@/componentes/PracticaReto"
 import {
   aErrorAPI,
   comenzarIntentoAPI,
@@ -50,9 +52,6 @@ export default function RetoDelDia() {
 
   // Contador de cargas: cambiarlo vuelve a ejecutar el efecto de carga.
   const [intentoCarga, setIntentoCarga] = useState(0)
-  // Contador de partidas de práctica: cambia la "key" del motor para
-  // montarlo de nuevo (limpio) en cada repetición.
-  const [partidaPractica, setPartidaPractica] = useState(0)
 
   // El registro del intento oficial, por si hay que reenviarlo. Es un ref y
   // no un estado porque no se dibuja: solo hay que recordarlo.
@@ -173,23 +172,9 @@ export default function RetoDelDia() {
   if (paso === "comenzando") return <Cargando mensaje="preparando el texto..." />
   if (paso === "enviando") return <Cargando mensaje="verificando tu resultado..." />
 
-  // ── Práctica: el mismo texto, sin que cuente ──────────────────────────────
-  if (paso === "practica" && intento.estado !== "sin_intento") {
-    return (
-      <section className="w-full animar-aparicion">
-        <div className="mb-3 flex items-center justify-between text-xs">
-          <span className="text-muted tracking-widest uppercase">práctica · no cuenta para el ranking</span>
-          <button onClick={() => setPaso("normal")} className="text-opaco hover:text-texto transition-colors duration-150">
-            volver a mi resultado
-          </button>
-        </div>
-        <MotorTipeo
-          key={`practica-${partidaPractica}`}
-          textoObjetivo={intento.texto}
-          onReintentar={() => setPartidaPractica(n => n + 1)}
-        />
-      </section>
-    )
+  // ── Práctica: el mismo texto, sin que cuente (solo con el intento terminado)
+  if (paso === "practica" && intento.estado !== "sin_intento" && intento.estado !== "en_curso") {
+    return <PracticaReto texto={intento.texto} onVolver={() => setPaso("normal")} />
   }
 
   switch (intento.estado) {

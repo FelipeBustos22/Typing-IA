@@ -96,7 +96,7 @@ Abre [http://localhost:3000](http://localhost:3000) en tu navegador.
 
 La página `/reto` ofrece un texto por día, el mismo para todos, generado por la IA la primera vez que alguien lo pide. Para jugarlo hay que entrar con GitHub. El modo práctica (`/`) funciona sin nada de esto.
 
-Cada jugador tiene **un intento oficial por día**: el texto se revela tras una cuenta regresiva y desde ese momento el servidor mide el tiempo. Al terminar, el navegador envía el registro de pulsaciones y el servidor lo reproduce para calcular el resultado (ver [SEGURIDAD.md](./SEGURIDAD.md)). El ranking del día es público; después se puede repetir el texto como práctica, sin que cuente.
+Cada jugador tiene **un intento oficial por día**: el texto se revela tras una cuenta regresiva y desde ese momento el servidor mide el tiempo. Al terminar, el navegador envía el registro de pulsaciones y el servidor lo reproduce para calcular el resultado (ver [SEGURIDAD.md](./SEGURIDAD.md)). El ranking del día es público; después se puede repetir el texto como práctica, sin que cuente, corriendo contra un **fantasma**: tu propio intento oficial o el del #1 del día, reproducido al ritmo en que se escribió.
 
 Configuración (una sola vez), con la [CLI de Supabase](https://supabase.com/docs/guides/cli) instalada:
 
@@ -158,6 +158,8 @@ app/
   api/reto/intento/
     route.ts                  # Endpoint POST — empieza el intento oficial (entrega el texto)
     resultado/route.ts        # Endpoint POST — recibe y verifica las pulsaciones
+  api/reto/fantasmas/
+    route.ts                  # Endpoint GET — fantasmas para la práctica (tu intento y el #1)
 componentes/
   MotorTipeo.tsx              # Motor de mecanografía (Client Component)
   PanelResultados.tsx         # Las 4 cifras del resultado (práctica y oficial)
@@ -167,11 +169,14 @@ componentes/
   CuentaRegresiva.tsx         # 3, 2, 1 antes de revelar el texto
   ResultadoOficial.tsx        # Resultado verificado y puesto en el ranking
   RankingDelDia.tsx           # Ranking del día (Server Component, lee la base de datos)
+  PracticaReto.tsx            # Práctica del reto con selector de fantasma
+  ComparacionFantasma.tsx     # Tus cifras junto a las del fantasma al terminar
   Navbar.tsx                  # Barra de navegación (secciones | cuenta)
   EnlaceNav.tsx               # Enlace que marca la sección actual
 hooks/
   useMotorTipeo.ts            # Lógica del motor de tipeo
   useEsTactil.ts              # Detección de pantallas táctiles
+  useFantasma.ts              # Mueve el cursor del fantasma (requestAnimationFrame)
 lib/
   ollama.ts                   # Lógica de comunicación con Ollama y Groq
   rate-limit.ts               # Rate limiter en memoria (dos ventanas)
@@ -180,6 +185,7 @@ lib/
   verificacion.ts             # Verifica en el servidor el registro de un intento oficial
   intentos.ts                 # Comenzar, consultar y finalizar el intento oficial
   ranking.ts                  # Orden del ranking y precisión mínima
+  fantasma.ts                 # Recorrido de un fantasma: dónde va en cada momento
   normalizar.ts               # Limpia el texto de la IA para que sea tecleable
   errores.ts                  # Respuestas de error de la API y registro con referencia
   api.ts                      # Cliente de la API: fetch tipado y ErrorAPI

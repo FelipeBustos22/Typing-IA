@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
 import { render, screen, cleanup, fireEvent, act } from "@testing-library/react"
 import RetoDelDia from "./RetoDelDia"
-import { ErrorAPI, comenzarIntentoAPI, enviarResultadoAPI, obtenerRetoHoyAPI } from "@/lib/api"
+import { ErrorAPI, comenzarIntentoAPI, enviarResultadoAPI, obtenerFantasmasAPI, obtenerRetoHoyAPI } from "@/lib/api"
 import type { EstadoIntento, IRetoHoy } from "@/types"
 
 // Solo reemplazamos las llamadas al backend; ErrorAPI y aErrorAPI son los reales.
@@ -10,6 +10,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   obtenerRetoHoyAPI: vi.fn(),
   comenzarIntentoAPI: vi.fn(),
   enviarResultadoAPI: vi.fn(),
+  obtenerFantasmasAPI: vi.fn(),
 }))
 // La Server Action del login no se ejecuta en estos tests.
 vi.mock("@/app/auth/acciones", () => ({ iniciarSesionConGithub: vi.fn() }))
@@ -31,6 +32,7 @@ beforeEach(() => {
   vi.mocked(obtenerRetoHoyAPI).mockReset()
   vi.mocked(comenzarIntentoAPI).mockReset()
   vi.mocked(enviarResultadoAPI).mockReset()
+  vi.mocked(obtenerFantasmasAPI).mockReset()
   refrescar.mockReset()
   // jsdom no implementa matchMedia (lo usa MotorTipeo al montarse)
   window.matchMedia = vi.fn(() => ({
@@ -112,10 +114,51 @@ describe("RetoDelDia — intento oficial", () => {
     }))
     render(<RetoDelDia />)
 
+    vi.mocked(obtenerFantasmasAPI).mockResolvedValue({ tuyo: null, lider: null })
     expect(await screen.findByText(/no entraste al ranking/)).toBeTruthy()
 
     fireEvent.click(screen.getByRole("button", { name: /jugar de nuevo/ }))
     expect(screen.getByText(/práctica · no cuenta para el ranking/)).toBeTruthy()
+    expect(await screen.findByLabelText("Campo de escritura")).toBeTruthy()
+    // Sin fantasmas disponibles no se muestra el selector.
+    expect(screen.queryByRole("group", { name: "fantasma" })).toBeNull()
+  })
+
+  it("en la práctica ofrece los fantasmas y elige el #1 por defecto", async () => {
+    vi.mocked(obtenerRetoHoyAPI).mockResolvedValue(retoHoy({
+      estado: "completado",
+      texto: TEXTO,
+      resultado: { wpm: 48, wpmBruto: 50, precision: 96, tiempo: 5, puesto: 2, participantes: 2 },
+    }))
+    const pulsaciones = [...TEXTO].map((tecla, i) => ({ t: 500 + i * 200, tecla }))
+    vi.mocked(obtenerFantasmasAPI).mockResolvedValue({
+      tuyo: { usuario: "yo", avatarUrl: null, wpm: 48, precision: 96, pulsaciones },
+      lider: { usuario: "luis", avatarUrl: null, wpm: 70, precision: 99, pulsaciones },
+    })
+    render(<RetoDelDia />)
+    fireEvent.click(await screen.findByRole("button", { name: /jugar de nuevo/ }))
+
+    const lider = await screen.findByRole("button", { name: "#1 luis · 70 wpm" })
+    expect(lider.getAttribute("aria-pressed")).toBe("true")
+    expect(screen.getByRole("button", { name: "tu intento oficial · 48 wpm" }).getAttribute("aria-pressed")).toBe("false")
+    // El fantasma ya aparece en la primera letra, junto a tu cursor.
+    expect(document.querySelector("[data-fantasma]")?.textContent).toBe("h")
+
+    fireEvent.click(screen.getByRole("button", { name: "nadie" }))
+    expect(document.querySelector("[data-fantasma]")).toBeNull()
+  })
+
+  it("si no se pueden cargar los fantasmas, deja practicar igual", async () => {
+    vi.mocked(obtenerRetoHoyAPI).mockResolvedValue(retoHoy({
+      estado: "completado",
+      texto: TEXTO,
+      resultado: { wpm: 48, wpmBruto: 50, precision: 96, tiempo: 5, puesto: 1, participantes: 1 },
+    }))
+    vi.mocked(obtenerFantasmasAPI).mockRejectedValue(new ErrorAPI("no hay conexión con el servidor."))
+    render(<RetoDelDia />)
+    fireEvent.click(await screen.findByRole("button", { name: /jugar de nuevo/ }))
+
+    expect(await screen.findByText(/no se pudieron cargar los fantasmas/)).toBeTruthy()
     expect(screen.getByLabelText("Campo de escritura")).toBeTruthy()
   })
 

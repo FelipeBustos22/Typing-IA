@@ -103,6 +103,7 @@ El navegador no envia "hice 80 wpm": envia el **registro de pulsaciones** (`{ t,
 | Velocidad humana | Mas de 250 wpm brutos se rechaza | Un script que "pega" el texto de golpe queda fuera. |
 | Forma de los datos | Zod: maximo 5.000 pulsaciones, cada tecla de un solo caracter, cuerpo de maximo 300 KB | Evita cuerpos enormes o con datos que el motor no sabe interpretar. |
 | Envio unico | El resultado solo se guarda si el intento sigue `en_curso` | Un segundo envio (por ejemplo, uno mas rapido) no reemplaza al primero. |
+| Fantasmas | `GET /api/reto/fantasmas` responde 403 (`INTENTO_PENDIENTE`) mientras no termines tu intento oficial | El registro del #1 contiene el texto del dia: no se entrega antes de que lo hayas visto, ni durante tu intento (seria una guia de ritmo). Solo se entregan `t` y `tecla` de cada pulsacion, con el usuario y avatar que el ranking ya muestra. |
 | CSRF | Las cookies de sesion de Supabase son `SameSite=Lax` | Otro sitio no puede hacer que tu navegador envie un POST con tu sesion a la API. |
 
 **El limite honesto:** un programa que simule pulsaciones humanas (ritmo creible, unos pocos errores) podria pasar la verificacion. Detectarlo exigiria analisis estadistico del ritmo, que no vale la pena para un portafolio. Lo que si queda garantizado: nadie puede inventar un tiempo menor al real ni jugar mas de una vez.

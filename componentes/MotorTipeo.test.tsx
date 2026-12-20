@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { render, fireEvent, screen, cleanup } from "@testing-library/react"
+import { render, fireEvent, screen, cleanup, act, within } from "@testing-library/react"
+import { calcularRecorrido } from "@/lib/fantasma"
 import MotorTipeo from "./MotorTipeo"
 
 // ContadorAnimado anima los números con requestAnimationFrame. En los tests
@@ -172,5 +173,59 @@ describe("MotorTipeo — accesibilidad", () => {
 
     fireEvent.keyDown(window, { key: "Tab" })
     expect(onReintentar).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("MotorTipeo — fantasma", () => {
+  // Un fantasma que escribe "hola" a una letra por segundo.
+  const recorrido = calcularRecorrido("hola", [
+    { t: 400, tecla: "h" },
+    { t: 1400, tecla: "o" },
+    { t: 2400, tecla: "l" },
+    { t: 3400, tecla: "a" },
+  ])
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("arranca con tu primera tecla, avanza a su ritmo y al terminar compara los tiempos", () => {
+    // Reloj falso: controlamos la animación, los relojes y el intervalo de
+    // las métricas en vivo.
+    vi.useFakeTimers({
+      toFake: ["requestAnimationFrame", "cancelAnimationFrame", "performance", "Date", "setInterval", "clearInterval"],
+    })
+    const { container } = render(<MotorTipeo textoObjetivo="hola" fantasma={{ nombre: "luis (#1)", recorrido }} />)
+    const input = screen.getByLabelText("Campo de escritura")
+    const posicionFantasma = () =>
+      Array.from(container.querySelectorAll("[data-estado]")).findIndex(span => span.hasAttribute("data-fantasma"))
+
+    // Antes de empezar, espera en la primera letra.
+    expect(posicionFantasma()).toBe(0)
+    act(() => { vi.advanceTimersByTime(5000) })
+    expect(posicionFantasma()).toBe(0)
+
+    // Tu primera tecla: el fantasma escribe la suya al mismo tiempo.
+    fireEvent.input(input, { target: { value: "h" } })
+    expect(posicionFantasma()).toBe(1)
+
+    act(() => { vi.advanceTimersByTime(1100) })
+    expect(posicionFantasma()).toBe(2)
+    expect(screen.getByText(/vs luis \(#1\)/).parentElement?.textContent).toContain("-1")
+
+    // Terminas a los 1.1 s; el fantasma tardó 3 s.
+    for (const tecla of "ola") fireEvent.input(input, { target: { value: tecla } })
+    act(() => { vi.advanceTimersByTime(5000) })
+
+    expect(posicionFantasma()).toBe(2)  // se detuvo donde iba
+    expect(screen.getByText("le ganaste a luis (#1) por 1.9 s")).toBeTruthy()
+
+    // Detalle lado a lado: tú 4 letras en 1.1 s (44 wpm), el fantasma en 3 s (16 wpm).
+    const tabla = screen.getByRole("table", { name: /comparadas con las de luis/ })
+    const fila = (etiqueta: string) =>
+      within(tabla).getByRole("rowheader", { name: etiqueta }).closest("tr")?.textContent
+    expect(fila("wpm")).toBe("wpm4416+28")
+    expect(fila("bruto")).toBe("bruto4416+28")
+    expect(fila("tiempo")).toBe("tiempo1.1 s3.0 s-1.9 s")
   })
 })
