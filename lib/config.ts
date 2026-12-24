@@ -79,6 +79,4 @@ export const MOVIL = {
   // Si el viewport visual es menor que este % del viewport total,
   // consideramos que el teclado virtual está abierto.
   viewportUmbral: 0.85,
-  // Delay del readOnly trick para forzar teclado en algunos navegadores
-  readOnlyDelayMs: 50,
 } as const

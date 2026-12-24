@@ -229,3 +229,27 @@ describe("MotorTipeo — fantasma", () => {
     expect(fila("tiempo")).toBe("tiempo1.1 s3.0 s-1.9 s")
   })
 })
+
+describe("MotorTipeo — pantallas táctiles", () => {
+  beforeEach(() => {
+    // Simula un celular: la media query (pointer: coarse) se cumple.
+    window.matchMedia = vi.fn(() => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia
+  })
+
+  it("tocar el texto enfoca el campo sin volverlo de solo lectura (así el teclado no se cierra)", () => {
+    const { container } = render(<MotorTipeo textoObjetivo="hola" />)
+    const input = screen.getByLabelText("Campo de escritura") as HTMLInputElement
+    // En un celular no se enfoca solo: el teclado debe abrirse con un toque.
+    expect(document.activeElement).not.toBe(input)
+
+    fireEvent.click(container.querySelector("[data-estado]") as Element)
+
+    expect(document.activeElement).toBe(input)
+    expect(input.readOnly).toBe(false)
+  })
+
+})

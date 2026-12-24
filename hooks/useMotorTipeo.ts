@@ -269,15 +269,12 @@ export function useMotorTipeo({ textoObjetivo, onIniciar, onReintentar, onTermin
   }, [esTactil])
 
   // ── Handler de tap para móvil ─────────────────────────────────────────────
+  // Los celulares solo abren el teclado si focus() se llama DURANTE el toque
+  // (de forma síncrona, dentro del evento). Nada de setTimeout ni readOnly:
+  // volver el campo de solo lectura cierra el teclado, y un focus() posterior
+  // no lo vuelve a abrir porque el campo ya tiene el foco.
   const handleTap = useCallback(() => {
-    const input = inputRef.current
-    if (!input) return
-    input.focus()
-    input.readOnly = true
-    setTimeout(() => {
-      input.readOnly = false
-      input.focus()
-    }, MOVIL.readOnlyDelayMs)
+    inputRef.current?.focus()
   }, [])
 
   // ── Hint táctil ───────────────────────────────────────────────────────────
