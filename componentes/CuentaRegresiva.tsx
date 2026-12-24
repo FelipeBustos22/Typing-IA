@@ -34,12 +34,16 @@ export default function CuentaRegresiva({ segundos, onTerminar }: ICuentaRegresi
   }, [restantes])
 
   return (
-    <div className="w-full rounded-sm border border-borde bg-bg-elevated min-h-48 flex flex-col items-center justify-center gap-3 sombra-card">
+    // px-5 + text-center: en el celular la frase de abajo no cabe en una línea;
+    // sin esto, sus dos líneas quedaban alineadas a la izquierda y pegadas al
+    // borde, y todo se veía corrido. text-balance reparte las palabras entre
+    // las líneas para que queden de largo parecido.
+    <div className="w-full rounded-sm border border-borde bg-bg-elevated min-h-48 px-5 flex flex-col items-center justify-center gap-3 text-center sombra-card">
       {/* role="status": el lector de pantalla anuncia cada número. */}
       <p role="status" className="text-5xl font-semibold text-acento tabular-nums">
         {restantes}
       </p>
-      <p className="text-xs text-muted tracking-wide">prepárate: el reloj empieza cuando aparezca el texto</p>
+      <p className="text-xs text-muted tracking-wide text-balance">prepárate: el reloj empieza cuando aparezca el texto</p>
     </div>
   )
 }
