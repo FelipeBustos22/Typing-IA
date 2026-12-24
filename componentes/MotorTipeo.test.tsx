@@ -252,4 +252,15 @@ describe("MotorTipeo — pantallas táctiles", () => {
     expect(input.readOnly).toBe(false)
   })
 
+  it("el campo invisible cubre solo el texto, no los botones del resultado", () => {
+    render(<MotorTipeo textoObjetivo="ab" onReintentar={() => {}} />)
+    const input = screen.getByLabelText("Campo de escritura")
+    for (const tecla of "ab") fireEvent.input(input, { target: { value: tecla } })
+
+    // El campo se posiciona sobre su contenedor: ahí debe estar el texto,
+    // pero no el botón "nuevo texto" (si lo cubriera, no se podría tocar).
+    const zona = input.parentElement
+    expect(zona?.querySelector("[data-estado]")).toBeTruthy()
+    expect(zona?.contains(screen.getByRole("button", { name: "nuevo texto" }))).toBe(false)
+  })
 })

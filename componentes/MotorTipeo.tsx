@@ -77,33 +77,6 @@ export default function MotorTipeo({
       onClick={handleTapConHint}
       className="outline-none w-full"
     >
-      {/* Input que captura la entrada del teclado.
-          En desktop es invisible (sr-only). En móvil se posiciona como un
-          overlay transparente sobre el área de texto para que el navegador
-          lo reconozca como focusable y abra el teclado virtual.
-
-          La clase "peer" permite que elementos hermanos posteriores reaccionen
-          a su estado: el área de texto usa peer-focus para resaltar su borde
-          cuando este input invisible tiene el foco.
-
-          aria-describedby: al enfocar el input, el lector de pantalla lee la
-          etiqueta ("Campo de escritura") y luego el texto que hay que escribir. */}
-      <input
-        ref={inputRef}
-        onInput={handleInput}
-        onKeyDown={handleKeyDown}
-        onCompositionStart={handleCompositionStart}
-        onCompositionEnd={handleCompositionEnd}
-        className="input-captura-movil peer"
-        aria-label="Campo de escritura"
-        aria-describedby={idTexto}
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        autoFocus={!esTactil}
-        enterKeyHint="done"
-      />
-
       {/* ── Texto para lectores de pantalla ─────────────────────────────────
           El texto visible está partido en cientos de <span> (uno por letra),
           y un lector de pantalla lo leería letra por letra. Esta copia
@@ -163,72 +136,103 @@ export default function MotorTipeo({
         </div>
       )}
 
-      {/* ── Área del texto ──────────────────────────────────────────────────
-          aria-hidden: los lectores de pantalla ya reciben el texto completo
-          por el <p> sr-only de arriba; esta es solo la versión visual.
-          peer-focus: el borde se ilumina mientras el input tiene el foco,
-          así quien navega con teclado sabe que está "dentro" del texto. */}
-      <div
-        aria-hidden="true"
-        className="
-          relative w-full rounded-sm
-          border border-borde bg-bg-elevated
-          peer-focus:border-acento/40 transition-colors duration-200
-          px-5 py-6 sm:px-8 sm:py-8 min-h-36
-          sombra-card
-        "
-      >
-        {/* Línea decorativa izquierda */}
-        <div className="absolute left-0 top-6 bottom-6 w-px bg-acento opacity-30 rounded-full" />
+      {/* ── Zona de escritura: el campo invisible y el texto ─────────────── */}
+      <div className="relative">
+        {/* Input que captura la entrada del teclado.
+            En desktop es invisible (sr-only). En pantallas táctiles es un campo
+            transparente que cubre SOLO el área del texto (este contenedor es
+            "relative"): al tocar el texto, el toque cae en el campo y el celular
+            abre el teclado. No cubre la leyenda ni los botones del resultado.
 
-        {/* Barra de progreso */}
-        <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-borde/30 overflow-hidden rounded-b-sm">
-          <div
-            className="h-full bg-acento/50 transition-all duration-150 ease-out"
-            style={{
-              width: `${posicionCursor === -1
-                ? 100
-                : (posicionCursor / textoObjetivo.length) * 100
-              }%`,
-            }}
-          />
-          {/* Marca del fantasma sobre la barra */}
-          {posicionFantasma !== null && (
+            La clase "peer" permite que elementos hermanos posteriores reaccionen
+            a su estado: el área de texto usa peer-focus para resaltar su borde
+            cuando este input invisible tiene el foco.
+
+            aria-describedby: al enfocar el input, el lector de pantalla lee la
+            etiqueta ("Campo de escritura") y luego el texto que hay que escribir. */}
+        <input
+          ref={inputRef}
+          onInput={handleInput}
+          onKeyDown={handleKeyDown}
+          onCompositionStart={handleCompositionStart}
+          onCompositionEnd={handleCompositionEnd}
+          className="input-captura-movil peer"
+          aria-label="Campo de escritura"
+          aria-describedby={idTexto}
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          autoFocus={!esTactil}
+          enterKeyHint="done"
+        />
+
+        {/* ── Área del texto ──────────────────────────────────────────────────
+            aria-hidden: los lectores de pantalla ya reciben el texto completo
+            por el <p> sr-only de arriba; esta es solo la versión visual.
+            peer-focus: el borde se ilumina mientras el input tiene el foco,
+            así quien navega con teclado sabe que está "dentro" del texto. */}
+        <div
+          aria-hidden="true"
+          className="
+            relative w-full rounded-sm
+            border border-borde bg-bg-elevated
+            peer-focus:border-acento/40 transition-colors duration-200
+            px-5 py-6 sm:px-8 sm:py-8 min-h-36
+            sombra-card
+          "
+        >
+          {/* Línea decorativa izquierda */}
+          <div className="absolute left-0 top-6 bottom-6 w-px bg-acento opacity-30 rounded-full" />
+
+          {/* Barra de progreso */}
+          <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-borde/30 overflow-hidden rounded-b-sm">
             <div
-              className="absolute top-0 h-full w-1 bg-fantasma"
-              // calc(): al 100 % la marca (4 px de ancho) quedaría fuera de la
-              // barra; la corremos a la izquierda en proporción para que se vea.
-              style={{ left: `calc(${(posicionFantasma / textoObjetivo.length) * 100}% - ${(posicionFantasma / textoObjetivo.length) * 4}px)` }}
+              className="h-full bg-acento/50 transition-all duration-150 ease-out"
+              style={{
+                width: `${posicionCursor === -1
+                  ? 100
+                  : (posicionCursor / textoObjetivo.length) * 100
+                }%`,
+              }}
             />
-          )}
+            {/* Marca del fantasma sobre la barra */}
+            {posicionFantasma !== null && (
+              <div
+                className="absolute top-0 h-full w-1 bg-fantasma"
+                // calc(): al 100 % la marca (4 px de ancho) quedaría fuera de la
+                // barra; la corremos a la izquierda en proporción para que se vea.
+                style={{ left: `calc(${(posicionFantasma / textoObjetivo.length) * 100}% - ${(posicionFantasma / textoObjetivo.length) * 4}px)` }}
+              />
+            )}
+          </div>
+
+          {/* Caracteres del texto */}
+          <p className="text-base leading-loose wrap-break-word">
+            {textoObjetivo.split("").map((caracter, indice) => {
+              const estado = estadosCaracteres[indice]
+              const esCursor = indice === posicionCursor
+              const esFantasma = indice === posicionFantasma
+
+              return (
+                <span
+                  key={indice}
+                  data-estado={estado}
+                  data-fantasma={esFantasma || undefined}
+                  className={[
+                    esFantasma && "cursor-fantasma",
+                    "transition-colors duration-100",
+                    estado === "correcto" && "text-brillante",
+                    estado === "error"    && "text-error bg-error/10 rounded-xs",
+                    estado === "pendiente" && !esCursor && "text-opaco",
+                    esCursor && "text-brillante underline decoration-acento decoration-2 underline-offset-4 cursor-parpadeo",
+                  ].filter(Boolean).join(" ")}
+                >
+                  {caracter === " " ? " " : caracter}
+                </span>
+              )
+            })}
+          </p>
         </div>
-
-        {/* Caracteres del texto */}
-        <p className="text-base leading-loose wrap-break-word">
-          {textoObjetivo.split("").map((caracter, indice) => {
-            const estado = estadosCaracteres[indice]
-            const esCursor = indice === posicionCursor
-            const esFantasma = indice === posicionFantasma
-
-            return (
-              <span
-                key={indice}
-                data-estado={estado}
-                data-fantasma={esFantasma || undefined}
-                className={[
-                  esFantasma && "cursor-fantasma",
-                  "transition-colors duration-100",
-                  estado === "correcto" && "text-brillante",
-                  estado === "error"    && "text-error bg-error/10 rounded-xs",
-                  estado === "pendiente" && !esCursor && "text-opaco",
-                  esCursor && "text-brillante underline decoration-acento decoration-2 underline-offset-4 cursor-parpadeo",
-                ].filter(Boolean).join(" ")}
-              >
-                {caracter === " " ? " " : caracter}
-              </span>
-            )
-          })}
-        </p>
       </div>
 
       {/* ── Leyenda inferior ────────────────────────────────────────────────

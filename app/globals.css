@@ -224,11 +224,14 @@ body::before {
   caret-color: transparent;
 }
 
+/* En pantallas táctiles el campo es transparente y cubre SOLO la zona del
+   texto (su contenedor en MotorTipeo es "relative"). Antes era "fixed" a
+   toda la pantalla y tapaba botones cercanos (por ejemplo "nuevo texto").
+   font-size 16px: con menos, iOS hace zoom al enfocar el campo. */
 @media (pointer: coarse) {
   .input-captura-movil {
-    position: fixed;
-    top: 0;
-    left: 0;
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     opacity: 0;
